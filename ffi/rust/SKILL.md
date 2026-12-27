@@ -8,6 +8,8 @@ description: Write Rust programs against L, the in-memory column database, with 
 The crate `l-native`, imported as `l`, wraps the 32 calls of L's SDK and has no
 dependencies. A program links one library: `libl`, a client of an L server, or
 `libembedl`, which also runs L inside your program. A plugin links neither.
+`libembedl`, in the SDK archive or in the `l_native` wheel without lPy, is for
+customers with an Enterprise licence from L Labs PBC only. lPy is for everyone.
 
 ## Set up
 

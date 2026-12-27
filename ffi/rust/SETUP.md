@@ -73,6 +73,9 @@ rustc -C opt-level=3 --edition=2021 main.rs --extern l=libl.rlib \
 
 ### Run L inside the program
 
+`libembedl`, in the SDK archive or in the `l_native` wheel without lPy, is for
+customers with an Enterprise licence from L Labs PBC only. lPy is for everyone.
+
 `Start::Embed` starts the interpreter in your process, and `Open::Host` connects
 to it. No server is needed, but the library must be `libembedl`.
 

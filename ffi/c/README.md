@@ -12,6 +12,8 @@ SDK calls, ABI 5, for 64-bit Unix systems.
 | `libembedl` | `-lembedl` | Embed the interpreter and optionally connect to servers |
 
 Link one provider. Both export the same symbols.
+`libembedl`, in the SDK archive or in the `l_native` wheel without lPy, is for
+customers with an Enterprise licence from L Labs PBC only. lPy is for everyone.
 
 **[Set it up](SETUP.md)**: get the SDK, compile a first program, run it.
 

@@ -8,6 +8,7 @@ description: Use lPy, the bridge in which L (the in-memory column database) and 
 There are two ways in. **Python starts**: `from lpy import l`; you need the wheel alone.
 **L starts**: `\l p.q` in an L script; you need the wheel and the L executable of the
 same release.
+lPy is for everyone. Its wheel carries `libembedl` for lPy's own use only.
 
 ## Set up
 

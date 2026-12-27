@@ -7,7 +7,11 @@ description: Use L, the in-memory column database, from Python with the package 
 
 Two wheels install the same package `l`. `l-client` talks to an L server. `l-native`
 does that too and can run L inside the process. Install **one** of them in an
-environment. If L code must call your Python functions, take the third wheel, lPy, with
+environment. `l-native` loads `libembedl`.
+`libembedl`, in the SDK archive or in the `l_native` wheel without lPy, is for
+customers with an Enterprise licence from L Labs PBC only. lPy is for everyone.
+Without that licence take `l-client` and connect to a server.
+If L code must call your Python functions, take the third wheel, lPy, with
 the skill `l-lpy`.
 
 ## Set up

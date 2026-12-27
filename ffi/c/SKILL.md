@@ -7,6 +7,8 @@ description: Write C or C++ programs against L, the in-memory column database, w
 
 `l.h` is one header with 32 calls. Link **one** library: `-ll` is a client of an L
 server, `-lembedl` runs L inside your program and is a client too. A plugin links neither. The examples here are C.
+`libembedl`, in the SDK archive or in the `l_native` wheel without lPy, is for
+customers with an Enterprise licence from L Labs PBC only. lPy is for everyone.
 C++ needs a cast where a `void *` becomes another pointer or a `const` is dropped, and its `goto` can't jump over a
 declaration that sets a value.
 

@@ -119,6 +119,9 @@ on the query path.
 | IPC client | `libl.so` | `libl.dylib` | `-ll` | `l` | `l-client` |
 | Embed L, with IPC available | `libembedl.so` | `libembedl.dylib` | `-lembedl` | `embedl` | `l-native` |
 
+`libembedl`, in the SDK archive or in the `l_native` wheel without lPy, is for
+customers with an Enterprise licence from L Labs PBC only. lPy is for everyone.
+
 Each of the two libraries is a *provider* of the 32 calls, and both export the
 same symbols. Use one of them in a process. `libembedl` has the client's calls
 too, so a program that embeds L needs only that one. If a library that you
@@ -321,6 +324,8 @@ Run them in the shell of [Set up](../README.md#set-up). They use the
 embedding provider so that the same commands work for every example. For
 an IPC-only application, change `-lembedl` to `-ll` in C, or `-l embedl`
 to `-l l` in Rust.
+`libembedl`, in the SDK archive or in the `l_native` wheel without lPy, is for
+customers with an Enterprise licence from L Labs PBC only. lPy is for everyone.
 
 **C**
 
@@ -363,6 +368,9 @@ L_PROVIDER=embedl cargo build --release                                         
 ```
 
 ### Embed and evaluate
+
+`libembedl`, in the SDK archive or in the `l_native` wheel without lPy, is for
+customers with an Enterprise licence from L Labs PBC only. lPy is for everyone.
 
 Start the interpreter in your process and evaluate `6*7`. The C example
 leaves its connection and value to `l_stop`. Rust drops them in reverse

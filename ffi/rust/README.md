@@ -50,6 +50,9 @@ cargo run --release --example client_01_connect -- 5010 127.0.0.1               
 L_PROVIDER=embedl cargo run --release --example feed                            # Prints: 100000, the rows that arrived
 ```
 
+`libembedl`, in the SDK archive or in the `l_native` wheel without lPy, is for
+customers with an Enterprise licence from L Labs PBC only. lPy is for everyone.
+
 The client examples take the port and the host as arguments, or from the
 environment variables `L_PORT` and `L_HOST`.
 

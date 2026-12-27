@@ -20,6 +20,9 @@ to write a plugin.
 
 ## Run L in this process
 
+`libembedl`, in the SDK archive or in the `l_native` wheel without lPy, is for
+customers with an Enterprise licence from L Labs PBC only. lPy is for everyone.
+
 This example needs only the SDK. Create a small Cargo project in the
 temporary directory. Point its dependency at the checkout's Rust crate.
 Your own program needs a run path: the last block sets it with `RUSTFLAGS`.

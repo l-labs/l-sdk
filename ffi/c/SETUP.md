@@ -54,6 +54,8 @@ cc -O3 -std=c99 -I"$L_SDK/include" main.c -L"$L_LIB_DIR" -ll \
 
 Success exits with status zero. For embedding, link `-lembedl` and start
 with `L_EMBED_OPTS`.
+`libembedl`, in the SDK archive or in the `l_native` wheel without lPy, is for
+customers with an Enterprise licence from L Labs PBC only. lPy is for everyone.
 
 C needs two folders of the SDK archive, `include/` and `lib/`. Beside them are
 `rust/`, `c/` with a plugin to copy, `examples/` with the client programs,

@@ -12,6 +12,9 @@ It uses `L_CLIENT_OPTS` and `L_TCP_OPTS`. This guide goes on with
 
 ## Run L in this process
 
+`libembedl`, in the SDK archive or in the `l_native` wheel without lPy, is for
+customers with an Enterprise licence from L Labs PBC only. lPy is for everyone.
+
 This example needs only the SDK. Link one provider per executable.
 Use `L_EMBED_OPTS` with `L_HOST_OPTS` for an in-process connection.
 Start on the thread that will use the interpreter. After shutdown,

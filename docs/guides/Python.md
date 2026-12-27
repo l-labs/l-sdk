@@ -92,6 +92,9 @@ is copied.
 
 ## Run L in this process
 
+`libembedl`, in the SDK archive or in the `l_native` wheel without lPy, is for
+customers with an Enterprise licence from L Labs PBC only. lPy is for everyone.
+
 The embedded wheel runs queries without a server. Keep `L_LIB_DIR`
 set as above. The context managers close the connection and stop L.
 
@@ -128,6 +131,8 @@ The [C example](../../ffi/c/examples/02_embed.c) shows how the same
 shared `libembedl` runs queries and accepts a table built by the host.
 
 ## Call Python from L with lPy
+
+lPy is for everyone. Its wheel carries `libembedl` for lPy's own use only.
 
 This wheel holds lPy, compiled, and L itself. It needs no SDK archive.
 There is one for each of CPython 3.10 to 3.14, but none for free-threaded

@@ -89,6 +89,7 @@ lpy-env/bin/python -c 'from lpy import l; print(l("1+1"))'                      
 Expect `2`. The wheel holds all that lPy needs: the packages `lpy` and `l`, and
 L itself as `libembedl`. It needs no SDK archive and no `L_LIB_DIR`.
 
+lPy is for everyone. Its wheel carries `libembedl` for lPy's own use only.
 There is no licence key and no licence file to install. The L in the wheel, and
 the L executable, start for 30 days after their release was made; then a new
 process says that the term has expired: take a newer release.

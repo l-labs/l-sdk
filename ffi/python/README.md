@@ -14,6 +14,10 @@ Choose one distribution per environment.
 | `l-native` | `"embed"` | Embedded interpreter and IPC |
 | `l-client` | `"client"` | IPC only |
 
+`l-native` loads `libembedl`.
+`libembedl`, in the SDK archive or in the `l_native` wheel without lPy, is for
+customers with an Enterprise licence from L Labs PBC only. lPy is for everyone.
+
 Both install `l`. Installing both makes `import l` raise `ImportError`.
 
 **[Set it up](SETUP.md)**: get a wheel, install it, run a first program.
@@ -100,6 +104,8 @@ objects, with a NumPy array for a vector of numbers.
 ## Embed and evaluate
 
 This example requires `l-native`.
+`libembedl`, in the SDK archive or in the `l_native` wheel without lPy, is for
+customers with an Enterprise licence from L Labs PBC only. lPy is for everyone.
 
 ```python
 import l                                                 # the L SDK

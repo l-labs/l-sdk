@@ -10,6 +10,8 @@ Use the [Python SDK](../../../docs/SDK.md#python) directly for remote calls,
 Unix sockets and shared memory. lPy attaches to an embedded context. A
 Python callable stays in the process that created it.
 
+lPy is for everyone. Its wheel carries `libembedl` for lPy's own use only.
+
 ## Contents
 
 - [In this folder](#in-this-folder)

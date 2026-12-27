@@ -5,13 +5,16 @@ each with its own README. `fdi/` beside it holds the foreign data
 interfaces, the file formats L reads and writes. [docs/SDK.md](../docs/SDK.md)
 is the guide to the 32-call native ABI that the C, Rust and Python SDKs share,
 and [docs/guides](../docs/guides) runs each language from a release;
-[LICENSE](LICENSE) covers every directory here.
+[LICENSE](LICENSE) covers every directory here but [`sql/`](sql), which is under
+the [Apache License 2.0](sql/LICENSE).
 
 **[`c/`](c)**: the C SDK. [`l.h`](c/l.h) is its one public header (C99, C++17,
 ABI 5). Two providers implement it, shipped as libraries with each release:
 `libembedl`, which embeds L in the calling process, and `libl`, the IPC-only
 client. A program links one of them, never both. A plugin loaded with `2:`
 links neither: it gets its SDK calls from the host.
+`libembedl`, in the SDK archive or in the `l_native` wheel without lPy, is for
+customers with an Enterprise licence from L Labs PBC only. lPy is for everyone.
 
 **[`rust/`](rust)**: the Rust SDK, the `l-native` crate (library name `l`):
 raw declarations in `l::sys` and typed wrappers over them, with the ABI locked

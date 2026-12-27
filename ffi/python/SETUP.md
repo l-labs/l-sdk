@@ -29,7 +29,9 @@ which `client/l` links to.
 
 ## 2. Install it
 
-For embedding and IPC:
+`libembedl`, in the SDK archive or in the `l_native` wheel without lPy, is for
+customers with an Enterprise licence from L Labs PBC only. lPy is for everyone.
+For embedding and IPC, with that licence:
 
 ```sh
 python3 -m venv "$work/native"                                                  # An environment for this wheel
