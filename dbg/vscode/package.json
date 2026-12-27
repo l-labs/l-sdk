@@ -1,0 +1,41 @@
+{
+  "name": "l-debug",
+  "displayName": "L",
+  "description": "L's debugger, and help while you write q: errors, texts, completion.",
+  "version": "0.1.0",
+  "publisher": "l-labs",
+  "license": "SEE LICENSE IN LICENSE.md",
+  "engines": { "vscode": "^1.80.0" },
+  "categories": ["Debuggers", "Programming Languages"],
+  "main": "./extension.js",
+  "activationEvents": ["onDebugResolve:l", "onLanguage:q"],
+  "contributes": {
+    "languages": [{ "id": "q", "aliases": ["q", "L"], "extensions": [".q"] }, { "id": "k", "aliases": ["k"], "extensions": [".k"] }],
+    "configuration": {
+      "title": "L",
+      "properties": {
+        "l.path": { "type": "string", "scope": "machine", "default": "l", "description": "The L that helps with q files: a program on the PATH or a full path. Leave it empty for the debugger alone. Reload the window after a change." }
+      }
+    },
+    "breakpoints": [{ "language": "q" }, { "language": "k" }],
+    "debuggers": [{
+      "type": "l",
+      "label": "L",
+      "configurationAttributes": {
+        "attach": {
+          "properties": {
+            "host": { "type": "string", "description": "the debug port's host: this machine, or the remote one running L", "default": "127.0.0.1" },
+            "port": { "type": "number", "description": "the port L printed: L debugger: 127.0.0.1:PORT", "default": 4711 },
+            "stopOnEntry": { "type": "boolean", "description": "decides the session's first stop only: stop at .dbg.wait[] (true), or run on from it to your breakpoints (false); every later wait stops", "default": true }
+          }
+        }
+      },
+      "initialConfigurations": [{ "type": "l", "request": "attach", "name": "Attach to L", "port": 4711 }],
+      "configurationSnippets": [{
+        "label": "L: attach",
+        "description": "Attach to an L process started with -e 127.0.0.1:4711",
+        "body": { "type": "l", "request": "attach", "name": "Attach to L", "port": 4711 }
+      }]
+    }]
+  }
+}

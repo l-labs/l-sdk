@@ -1,0 +1,5 @@
+# The compiler that builds the plugin; rustup fetches it when it is not there,
+# and other projects keep theirs.
+[toolchain]                                                                     # holds for this folder only
+channel = "1.97.1"                                                              # one version on every machine, so a release is built by the compiler that was tested
+profile = "minimal"                                                             # no documentation, no lints

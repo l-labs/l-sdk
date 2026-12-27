@@ -1,0 +1,63 @@
+[package]                                                                       # One crate for the client and for the embedded library
+name = "l-native"                                                               # The name in a dependency line; code says `l`
+version = "0.2.0"                                                               # Changes with the API here, not with L's releases
+edition = "2021"                                                                # The examples and tests are written for it
+rust-version = "1.89"                                                           # Cargo refuses an older compiler before it compiles anything
+description = "Rust bindings for the L native ABI"                              # What cargo metadata shows
+license = "LicenseRef-Proprietary"                                              # The licence text is ../LICENSE
+publish = false                                                                 # It comes with the SDK, beside the libraries it links
+
+[features]                                                                      # One switch: who supplies the l_ symbols
+default = ["link"]                                                              # Programs need a library at link time
+link = []                                                                       # A plugin turns it off: the L that loads it has the symbols
+
+[lib]                                                                           # A single file, without a src folder
+name = "l"                                                                      # So that programs write `use l::Ctx`
+path = "l.rs"                                                                   # One file, as l.h is for C
+
+[[test]]                                                                        # L's interpreter wants main's thread, so no test harness
+name = "watch"                                                                  # cargo test --test watch
+path = "tests/watch.rs"                                                         # Every way a watch can end
+harness = false                                                                 # Its main runs the cases in order
+
+[[test]]                                                                        # A second process, as L starts only once in each
+name = "embed"                                                                  # cargo test --test embed
+path = "tests/embed.rs"                                                         # The options of an embedded start
+harness = false                                                                 # The harness would run it on another thread
+
+[[test]]                                                                        # A third process, with a server and a client in it
+name = "client"                                                                 # cargo test --test client
+path = "tests/client.rs"                                                        # Types, time limits, a new connection after a lost one
+harness = false                                                                 # L serves from main's thread
+
+[[example]]                                                                     # The only example that L loads, not the shell
+name = "plugin"                                                                 # Gives libplugin.so, or libplugin.dylib on macOS
+crate-type = ["cdylib"]                                                         # A C library: it exports l_abi and the entry
+
+[[example]]                                                                     # The client examples need a server; read them in this order
+name = "client_01_connect"                                                      # The number keeps the listing in reading order
+path = "examples/client/01_connect.rs"                                          # Connect, evaluate one line, close
+
+[[example]]                                                                     # Read after 01: the connection is opened the same way
+name = "client_02_call"                                                         # A name of its own beside C's and Python's 02_call
+path = "examples/client/02_call.rs"                                             # Arguments in, a table out
+
+[[example]]                                                                     # L's types from Rust values, piece by piece
+name = "client_03_build"                                                        # Matches ffi/c/examples/client/03_build.c
+path = "examples/client/03_build.rs"                                            # Vectors, a dictionary and a table, stored on the server
+
+[[example]]                                                                     # The other direction: Rust values from L's
+name = "client_04_read"                                                         # Matches ffi/c/examples/client/04_read.c
+path = "examples/client/04_read.rs"                                             # Lanes in place, copied, and kept past the context
+
+[[example]]                                                                     # For a program that must not wait for each reply
+name = "client_05_async"                                                        # Matches ffi/c/examples/client/05_async.c
+path = "examples/client/05_async.rs"                                            # Messages without a reply, and a poll loop
+
+[[example]]                                                                     # Run it to see which calls fail, and how
+name = "client_06_errors"                                                       # Matches ffi/c/examples/client/06_errors.c
+path = "examples/client/06_errors.rs"                                           # What each failure looks like
+
+[[example]]                                                                     # The one to read before a context meets a second thread
+name = "client_07_threads"                                                      # Matches ffi/c/examples/client/07_threads.c
+path = "examples/client/07_threads.rs"                                          # A context for each thread

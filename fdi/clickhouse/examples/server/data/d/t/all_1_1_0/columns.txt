@@ -1,0 +1,13 @@
+columns format version: 1
+11 columns:
+`a` Int32
+`s` String
+`ns` Nullable(String)
+`n` Nullable(Int64)
+`z` Float64
+`zs` String
+`d` Date
+`e` Enum8('x' = 1, 'y' = 2)
+`f` FixedString(3)
+`l` LowCardinality(String)
+`ln` LowCardinality(Nullable(String))

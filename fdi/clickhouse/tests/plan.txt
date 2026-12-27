@@ -1,0 +1,414 @@
+# plan.txt: the queries of test_ch_plan.q; @ is the table. Each runs on the lazy
+# table and on the same table in memory, and the answers are compared as bytes,
+# an error by its name.
+#   =  equal in the budget; under each small one equal, or refused
+#   +  the same, and the first small budget has to answer it, in parts
+#   -  the same, and the first small budget has to refuse it
+#   ~  the same, but a float sum in parts may differ in its last bits
+#   %  the tables of the lines below: the lazy one and its twin
+# The globals (GA, GV, ...) and the views are defined in test_ch_plan.q.
+
+# the row number, which pruning must not move
+= select i,k from @ where k=40i
+= exec last i from @ where k within 38 41i
+= select mi:min i by d from @ where k>=50i
+= select last v,first v,max i from @ where k>55i
+= select k,i from @ where k>55i,i>3990
+= select n:count where i>3000 from @ where k>50i
+= exec i from @ where k=59i
+= select by i from @ where k=59i
+= select s:(sum v)%count i from @ where k>50i
+= select n:count i,w:sum v*x from @ where k>50i
+= select w:sum v*i from @ where k>50i
+= select w:0.5*v+i from @ where k=59i
+= select n:count where 3000<i from @ where k>50i
+= select w:sum 0.5*v+x from @ where k>50i
+
+# the row number over the budget: refused, unless it only counts
+- select i from @ where k=40i
+- select count i,last i from @ where k=40i
+- select k from @ where k=40i,i>3000
+- select sum v by i from @
++ select count i from @ where k=40i
++ select n:count i,tv:sum v by d from @ where k>50i
++ exec count i from @ where k>50i
+
+# bounds: nulls, NaN, infinities, within, in, other types
+= select k,v from @ where k=7i
+= select k,v from @ where k=7
+= select k,v from @ where k=7.0
+= select k,v from @ where 7i=k
+= select k from @ where 57i<k
+= select k from @ where k>7i,k<10i
+= select k from @ where (k<1i)|k>58i
+= select k from @ where k<>7i,k<9i
+= select k from @ where not k>1i
+= select k,v from @ where k in 7 8i
+= select k from @ where k in 0#0i
+= select k from @ where k in 0#0
+= select k from @ where k in 2#7i
+= select k from @ where k in 1000 2000i
+= select k from @ where k within 9 3i
+= select k from @ where k within (0N;3i)
+= select k from @ where k within (3i;0N)
+= select k from @ where k within 3 3i
+= select k from @ where k within -5 0i
+= select k from @ where k=0N
+= select k from @ where k<0N
+= select k from @ where k>=0N,k<1i
+= select k from @ where null k
+= select k from @ where k=0Wi
+= select k from @ where k<0Wi,k>58i
+= select k,d from @ where d=2013.07.02,k<2i
+= select k,d from @ where d within 2013.07.02 2013.07.03,k<2i
+= select k,d from @ where d>2013.07.04D12,k<2i
+= select k,d from @ where d=2013.07m,k<1i
+= select k,f from @ where f>0,k<3i
+= select k,f from @ where f<0,k<3i
+= select k,f from @ where null f,k>55i
+= select k,f from @ where f=0w,k>55i
+= select k,f from @ where f within 0n 0w,k>57i
+= select k,j from @ where null j,k<2i
+= select k,j from @ where j=0N,k<2i
+= select k,j from @ where j<2,k<2i
+= select k,j from @ where j within (0N;1),k<2i
+= select k,s from @ where s=`bb,k<2i
+= select k,s from @ where s in `a`ccc,k<2i
+= select k,s from @ where s like "b*",k<2i
+= select k,s from @ where s=`,k<2i
+= select k,s from @ where null s,k<2i
+= select from @ where k>100i
+= select sum v from @ where k>100i
+= select sum v,avg f,min d,first s by k from @ where k>100i
+= exec sum v from @ where k>100i
+= exec k from @ where k>100i
+= select first k,first s,first f,first j from @ where k>1000i
+= select count i,sum v,max f,min j,first s by d from @ where k>1000i
+
+# a float key with NaN and infinities
+% lzf fk
+= select from @ where f>0
+= select from @ where f<0
+= select from @ where null f
+= select from @ where f=-0w
+= select from @ where f=0w
+= select from @ where f=0n
+= select from @ where f<=0n
+= select from @ where f within 0n 5
+= select from @ where f within 5 0n
+= select from @ where f within 99 0w
+= select from @ where f>99.5
+= select i,v from @ where f=0w
+= select sum v from @ where f<1
+= select from @ where f in 0n 0w
+= select from @ where f>1000
+
+# columns named like locals of the planner, and like the row number
+% lzn nm
+= select x,e,c,b,a,n,g,t from @ where k=7i
+= select sum x,sum e,sum c,sum b,sum a,sum n,sum g,sum t by k from @ where k>15i
+= select from @ where x>2,e>2,c>2
+= select k,i from @ where k=7i
+= select count i from @ where k=7i
+= exec x from @ where k=19i
+= select a:b,b:a from @ where k=0i
+= {[x;e] select from @ where k=x,c>e}[7i;2]
+= {[n] select n,k from @ where k=19i}3
+= lim:7i;select k,g from @ where k=lim
+= select k,t from @ where t=a,k<3i
+
+# groups, aggregates, exec
+% lz tw
+= select sum x by k from @ where x>2
+= select sum v by e from @
+= select sum v,avg f,max d by s from @ where k>30i
+= select sum v by 5 xbar k from @
+= select sum v,cnt:count i by d,2 xbar k from @ where k within 4 9i
+= select last v by k from @ where k>50i
+= select first v,last v from @ where k>50i
+= select count distinct e by s from @
+= select 3 sublist desc v by s from @
+= select max v,min v,sum v,sum x,max f from @ where k>3i
+= select wavg[v;f],wsum[v;x] by s from @ where k>3i
+= select sum j,avg j,count j,min j by b from @
+= select count i by null j from @
+= select n:count i by f from @
+= select sum v by s,d from @ where s<>`
+= exec k from @ where k>57i
+= exec sum v from @
+= exec count i from @
+= exec avg f from @ where k<5i
+= exec first k from @ where k>12i
+= exec k,v from @ where k>57i
+= exec sum v,max k from @ where k>12i
+= exec sum v by d from @ where k>12i
+= exec v by d from @ where k>57i
+= exec distinct s from @ where k>12i
+= exec k from @
+= select distinct s from @
+= select med v from @
+= select k from @ where k<2i,v=max v
+= select k from @ where k>avg k,k>58i
+= select from @ where v=(max;v) fby k,k>58i
+= select k,x:x+1,y:f*2 from @ where k<1i
+= select c:count each string s from @ where k<2i
+= select c:{x+1}each v from @ where k>58i
+= select n:count i by c:{x mod 3}each v from @
+
+# exec forms the streamer has no plan for must refuse by name, never fail inside
+- exec k,k from @
+- exec sum k,max k from @
+- exec sum k by k from @
+- exec k by k from @
+
+# a source column named i__ (the two-phase filter once used that name for its own)
++ select k,i__ from @ where i__=3
++ select k,v,i__ from @ where i__>3,v<200i
++ select n:count i by i__ from @ where i__<2
+
+# exact under a small budget: sums and averages of integers (the sum is proved not to wrap)
++ select avg v,sum v,avg j,sum j,avg x,min g,max g from @
++ select avg v,sum v,avg j,sum j by d from @
++ exec avg j from @
+~ select dev v,var v from @
+
+# `(count col)#y` cycles y: it is a row-for-row fill only when y has one item
+- select n:count i by c:(count k)#1 2 3 from @
+- select n:count i by c:(count k)#`a`b from @
+- select n:count i by c:(sums k){x+y}'k from @
+- select n:count i by c:k{y+sum x}/:k from @
+- select n:count i by c:{x+count y}[;k]each k from @
+= select n:count i by c:(count k)#enlist 1 from @
+= select n:count i by c:(count k)#7 from @
+= select n:count i by c:?[k<30i;s;(count k)#enlist`z] from @
+= select n:count i by c:{x mod 7}each k from @
+= select k from @ where k in 2#59i
+
+# long expressions that L folds into one node
+= select w:0.5*v+x+e+b+j+g+i from @ where k=59i
+= select w:sum 0.5*v+x+e+b+j+g+i from @ where k>50i
+= select w:0.5*v+x+e+b+j+g+x from @ where k=59i
+
+# `(count col)#y` fills row for row only when y is an atom, by name too
+- select n:count i by c:(count k)#G3 from @
+- select sum v by c:(count k)#G3 from @
+- select sum v by c:(count k)#VW from @
+- select n:count i by c:(count k)#e from @
+= select n:count i by c:(count k)#NOSUCH from @
+= select n:count i by c:(count k)#GA from @
+= select n:count i by c:(count k)#VA from @
+
+# a name that is not a column: aligned only when its value is an atom
+- select n:count i by c:GV from @
+- select w:v+GV from @
+- select sum v*GV from @
+= select n:count i by c:v+NOSUCH from @
+- select n:count i by c:VV from @
+- select w:v+VV from @
+- select sum v*VV from @
+- select s:sum GV from @ where v>=0i
+- select from @ where v<GV
+- select from @ where v<VV
++ select sum v*GA from @
++ select w:v+GA from @ where k>58i
++ select n:count i by c:x+GA from @
++ select k from @ where k>50i+GA
++ select n:count i by c:x+VA from @
++ select sum v*VA from @
+
+# a bare column beside an aggregate is rows, not an aggregate
+= select w:k-first k from @
+= select w:v%sum v from @ where k>50i
+= select w:(sum v)*GA from @
+= select w:GA+sum v from @
+
+# an aggregate of no column is one value for the table, not one for each batch
+= select c:sum GA,n:count i from @
+= select c:sum 1,n:count i from @
+= select c:max GA by e from @
+= select c:sum VA,d:sum v from @ where k>30i
+= exec sum GA from @
+
+# a row number inside an aggregate expression is refused by name
+- select w:(sum v*i)%count i from @ where k>50i
+- select w:(sum v)%max i from @
+- exec sum v*i from @
+
+# a lazy table of some of the columns
+= select from `v`k#@ where k=7i
+= select from `v`k#@
+= cols `v`k#@
+= meta `v`k#@
+= select sum v by k from `v`k#@ where k<4i
+= count `v`k#@
+= select from `v`k#@ where d=2013.07.02
+
+# a name the table does not have is a variable, also when the file has such a column
+= select from `k`v`s#@ where x>3
+= select from `k`v`s#@ where k>50i,x>3
++ select from `k`v`s#@ where k=7i,x<3
+= select n:count v by k from `k`v`s#@ where x<3
+= select from `k`v`s#@ where k>x+55
++ select from `k`v`s#@ where k>55i,x>3
+= select from `k`v`s#@ where e>3
+= select e from `k`v`s#@ where k=7i
+= select sum e by k from `k`v`s#@
+
+# float aggregates in parts
+~ select sum g,avg g,dev g,var g,sdev g,svar g from @
+~ select sum g,avg g,dev g by d from @
+~ select dev j,var j by d from @
+~ select cov[g;j],cor[g;j],g wavg j from @
+~ select sum 0.5*v+g by s from @ where k>3i
+
+# what reads no row is one value, not one a batch: an atom stands beside each row, a list only right of in, within, like
+- select a:sum ?[1b;1;v] from @
+- select a:?[1b;v;x] from @
+- select n:count i by c:v in(1 2;3 4) from @
+- select a:sum v in(1 2;3 4)from @
+= select from @ where 1b
+= select from @ where k=7i,1b
+= select from @ where 0b,k=7i
+= select sum v from @ where GB
+= select sum v by s from @ where GN,k=7i
+= select from @ where 5
+= select from @ where GV
++ select v,a:5 from @ where k<9i
++ select v,g:GA from @ where k=7i
+= select a:5 from @
+= select a:GA,b:sum v from @
+= select a:G1,b:v from @ where k=7i
+= select a:G3,b:v from @ where k=7i
++ select sum v from @ where e in GI
++ select sum v by b from @ where v within GW
+= select sum v from @ where v within(GA;GV)
+= select sum v from @ where e in DI
+= select v+DI from @
+= select a:(sum v)%G3 from @
+= select a:(sum v)%G3 by b from @
+= select a:(sum v)%GF from @
+
+# one text of all the rows is not a text a row
+= select n:count i by c:("c"$65+e)like"*B*" from @
+= select sum v from @ where("c"$65+e)like"*B*"
++ select sum v from @ where(string s)like"b*"
++ select n:count i by c:`$string s from @
++ select n:count i by c:"i"$v mod 3 from @
+= select a:"I"$string e from @ where k<9i
+
+# a user's function sees a batch: refused, unless it gets a row at a time
+- select r:{sums x}[v]from @
+- select r:{reverse x}[v]from @
+- exec sum{sums x}[v]from @
+- exec sum v from @ where{x>avg x}[v]
+- select a:FS v from @
+- exec FS v from @
+- select a:FS v by s from @
++ select a:FO each v from @ where k<9i
+- select a:FO each GV from @
+= select a:{$[x>9;`a;x]}each v from @ where k<4i
+= select n:count i by c:{$[x>9;`a;x]}each x+e from @
+- select sums v from @
+- select deltas v from @
+- select prev v from @
+- select asc v from @
+- select 3 msum v from @
+- select v in x from @
+
+# what the groups are named
+= select sum v by i:s from @
+= select sum v by i:s,i:b from @
+= select sum v by a:s,a:b from @
+= select v:sum v by v:v mod 3 from @
+= select x:sum v,x:max v from @
+= select c:(sum v)-GA by GA:v mod 3 from @
+= select n:count i by k,s from @ where k<9i
+= select last e by neg k from @
+= 0!select sum v by k from @
+= attr each flip 0!select sum v by k from @
+= attr each flip 0!select sum v by s,d from @ where k>5i
+= attr each flip key select sum v by k from @ where k<9i
+= key select sum v by s from @ where v>1000
+
+# top-k and distinct in parts
++ select 3 sublist desc v by s from @
++ select 2 sublist asc g from @
+= select distinct a:3 sublist desc v from @
+= select distinct s,b from @
+= exec 3 sublist desc v from @
+= select a:3 sublist desc v from @ where k>1000i
+= select count distinct s,sum v from @
+= select(count distinct s)+sum v from @
+= select c:count distinct i from @
+= select a:(max v)-min v,b:(sum v*x)%sum v from @
+= select a:(sum v)in 1 2 3 from @
+
+# a global with the name of a column is the column; a column the table lacks is a global
+= {[k]select from @ where k=7i}9i
+= {[e;n;c]select sum v by e from @ where k>n}[1;2;3]
+= {[v]select v,k from @ where k=8i}`q
+= {[d]exec sum v from @ where d>2013.07.02}`q
+= {[lo;hi]select sum v by s from @ where k within(lo;hi)}[5i;9i]
+= {[a;b]select n:count i by c:e in(a;b)from @}[1;2]
+= {[f]select a:f v from @}{sum x}
+= {[f]select a:f each v from @ where k=3i}{neg x}
+= {[z]select z:z+v from @ where k=3i}5
+
+# an enumerated value beside the plain symbols of a file
+= select from @ where s=EA,k<9i
+= select sum v by s from @ where s in EV
+= select n:count i by c:s=EA from @
+= select v,a:EA from @ where k=7i
+= select s:s,a:EA from @ where s=EA,k=7i
+= exec first EV from @
+
+# a view with a lazy select of its own, before and after what is asked last
+= select sum v from @ where VQ,k<9i
+= select sum v from @ where VQ,("c"$65+e)like"*B*"
+= select sum v by b from @ where k<30i,VQ
+= select a:sum v*VS from @
+= select v+VS from @ where k=7i
+
+# a name d.t: part t of column d where d has one, else the column d.t
+% lzd td
+= select from @ where d.year=2013
+= select sum v by d.month from @
+= select sum v by d.year from @
+= select sum v by d.dd from @
+= exec sum d.year from @
+= exec sum d.month from @
+= select d.month,d.year,d.dd from @ where k<9i
+= select sum v from @ where v in d.dd
+= select sum v from @ where d.dd=2
+= select sum v by v.x from @
+= select sum v from @ where v.x>2
+= exec sum v.x from @
+= exec sum v.y from @
+= select v.y from @
+= select from @ where k in v.y
+= select sum h.foo from @
+= select sum v from @ where v in h.foo
+= select sum v*h.bar from @
+= select sum h.bar from @
+= select max d.year,min d.month,n:count i by k from @ where k<9i
+= select d.month+v from @ where d.year>2012,k<9i
+% lz tw
+
+# a count of each text is row by row, as the other verbs on one row's own items are
++ select l:avg count each string s,c:count i by k from @ where 0<count each string s
++ select n:count i by c:count each string s from @
++ select m:max count each string s,l:sum count each string s from @ where k>5i
++ select l:avg count each string s,c:count i from @ where 9<count each string s
++ select a:sum first each string s=`a by k from @
+= select c:count each string s,u:upper each string s from @ where k<9i
+= select count each distinct s from @
+- select n:count i by c:count each string distinct s from @
+- select n:sum count each GV from @
+- select n:sum sums each string s from @
+
+# no row at all: the types of an empty answer
+= select from @ where k=1000i
+= select k,s,f,j,d from @ where k=1000i
+= select sum v,max s by d from @ where k=1000i
+= meta select from @ where k=1000i
+= exec v from @ where k=1000i

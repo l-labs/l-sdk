@@ -1,0 +1,101 @@
+#!/usr/bin/env bpftrace
+/*
+ * ffi/sql/probes.bt — Deep BPF USDT telemetry for L + ffi/sql (Linux x86-64).
+ *
+ * Usage:
+ *   sudo bpftrace ffi/sql/probes.bt /path/to/libl_sql.so /proc/PID/exe
+ *
+ * Reports:
+ *   - Live SLOW alerts (>25 ms) with SQL text and DataFusion physical plan
+ *   - Live STORED_DECODE alerts whenever an unpushed compressed column decodes
+ *   - Live SQL errors with phase, line:col, and message
+ *   - Per-phase microsecond histograms (parse, pushdown, plan, exec, materialize, total)
+ *   - Column crossing counts by mode (zero_copy, bitmap, epoch_shift, dict, stored_decode)
+ *   - Pushdown selectivity per table (rows_in vs rows_out)
+ */
+
+BEGIN {                                                                         // once the probes are attached
+    printf("Tracing SQL statements... Ctrl-C to summarize.\n");                 // the tables come at the end only
+}                                                                               // statements that began before this line are not seen
+
+usdt:$1:lsql:query__start {                                                     // arg0: the number that all probes of a statement share
+    @sql_text[arg0] = str(arg1);                                                // kept until its end, for the report of a slow one
+    @queries[arg2 == 1 ? "clickhouse" : "postgres"] = count();                  // arg2: how the text was read, 1 for ClickHouse
+}                                                                               // failed statements are in this count too
+
+usdt:$1:lsql:parse__done {                                                      // the text was read, or refused
+    @parse_us = hist((uint64)arg1 / 1000);                                      // nanoseconds to microseconds, as everywhere below
+    if (arg2 != 0) { @ch_rewrites = count(); }                                  // arg2: which ClickHouse forms were rewritten; 0 for none
+}                                                                               // statements with a rewrite, not the rewrites
+
+usdt:$1:lsql:plan__done {                                                       // ready to run
+    @plan_us = hist((uint64)arg1 / 1000);                                       // the engine's rules and operators, without the text's own plan
+    @plan_text[arg0] = str(arg2);                                               // the operators, for the report of a slow one
+    @pushed_filters = sum(arg3);                                                // conditions that L applies itself
+    @pushed_cols = sum(arg4);                                                   // columns that the scans read
+}                                                                               // summed over all statements
+
+usdt:$1:lsql:pushdown__start {                                                  // L starts on one table
+    @proj_ratio[str(arg1)] = avg(arg2 > 0 ? (arg3 * 100) / arg2 : 100);         // per cent of its columns that are read
+}                                                                               // a low mean shows that wide tables cost nothing extra
+
+usdt:$1:lsql:pushdown__done {                                                   // L has filtered, grouped or lent the table
+    @pushdown_us[str(arg1)] = hist((uint64)arg2 / 1000);                        // by table, as each has its own size
+    @rows_in[str(arg1)] = sum(arg3);                                            // rows of the table
+    @rows_out_pd[str(arg1)] = sum(arg4);                                        // rows left for the engine; far fewer is good
+}                                                                               // a table read twice in a statement counts twice
+
+usdt:$1:lsql:bridge__col {                                                      // one column has crossed from L to the engine
+    $how = arg4;                                                                // the way it took, as a number
+    $mode = $how == 0 ? "zero_copy" :                                           // lent as it is
+            ($how == 1 ? "zero_copy_bitmap" :                                   // lent, with a new bitmap for its nulls
+            ($how == 2 ? "epoch_shift" :                                        // dates, times and booleans, converted value by value
+            ($how == 3 ? "dict_or_string" : "stored_decode")));                 // symbols and text; 4 is a compressed column that was unpacked
+    @bridge_mode[$mode] = count();                                              // crossings, not rows
+    if ($how == 4) {                                                            // the dearest way, so each one is shown
+        printf("STORED_DECODE qid=%lld col=%s type=%lld rows=%lld\n",           // any compressed column that crosses, filtered or not
+               arg0, str(arg1), arg2, arg3);                                    // statement, column, L's number of its type, rows
+    }                                                                           // every other way is in the summary only
+}                                                                               // what it cost is in l_decode_us
+
+usdt:$1:lsql:exec__done {                                                       // the operators are done
+    @exec_us = hist((uint64)arg1 / 1000);                                       // until the last batch was there
+    @exec_batches = sum(arg2);                                                  // many small batches cost more than few large ones
+}                                                                               // the answer is not in L yet
+
+usdt:$1:lsql:materialize__done {                                                // the answer is an L table
+    @materialize_us = hist((uint64)arg1 / 1000);                                // copying it, column by column
+    @materialize_bytes = sum(arg3);                                             // its size in L
+    @parallel_mat_cols = sum(arg4);                                             // columns that several threads made
+}                                                                               // a statement that writes has yet to store it
+
+usdt:$1:lsql:error {                                                            // a statement has failed
+    @sql_errors[arg1] = count();                                                // arg1: how far it came, as a number: 1 is the parser, 5 the run
+    printf("SQL_ERROR qid=%lld phase=%lld %lld:%lld %s\n",                      // at once, for it may be the one looked for
+           arg0, arg1, arg3, arg4, str(arg2));                                  // line and column are 0 when no place is known
+}                                                                               // its query__done follows
+
+usdt:$1:lsql:query__done {                                                      // answer or error, the statement is over
+    $us = (uint64)arg1 / 1000;                                                  // the whole call
+    @total_us = hist($us);                                                      // all statements in one histogram
+    if ($us > 25000) {                                                          // over 25 ms counts as slow: change it here
+        printf("SLOW_SQL %llu ms qid=%lld rows=%lld cols=%lld sql=%s\n%s\n",    // milliseconds, for a person to read
+               $us / 1000, arg0, arg2, arg3, @sql_text[arg0], @plan_text[arg0]);// text and plan were kept for this; the plan is empty if it failed early
+    }                                                                           // quick ones are in the histogram only
+    $x = delete(@sql_text, arg0);                                               // free the text, or the map fills up
+    $x = delete(@plan_text, arg0);                                              // and the plan; what delete answers is of no use
+}                                                                               // no other statement has this number
+
+/* Correlate with L's own compressed decode and mark probes */
+usdt:$2:l:decode__done {                                                        // L has unpacked a compressed column
+    @l_decode_us = hist((uint64)arg1 / 1000);                                   // also decodes that SQL did not ask for
+}                                                                               // $2 is the L program, $1 the plugin
+
+usdt:$2:l:mark {                                                                // .dbg.probe, .dbg.tick or .dbg.tock was called
+    @l_marks[str(arg0)] = count();                                              // with .sql.trace on, each statement leaves some
+}                                                                               // other users of .dbg are counted here as well
+
+END {                                                                           // Ctrl-C, or the process has ended
+    clear(@sql_text);                                                           // leftovers of statements that were cut off
+    clear(@plan_text);                                                          // so that neither text nor plan is printed
+}                                                                               // bpftrace prints the other maps by itself

@@ -1,0 +1,28 @@
+[package]                                                                       # the extension module that both wheels contain
+name = "l-native-py"                                                            # Distinguish the extension from the Rust SDK
+version = "0.2.0"                                                               # The crate's own version; the wheel's is in pyproject.toml
+edition = "2021"                                                                # the edition of the Rust SDK beside it
+rust-version = "1.89"                                                           # Set the minimum compiler version
+description = "Python bindings for the L native SDK"                            # shown by cargo metadata only: the crate is not published
+license = "LicenseRef-Proprietary"                                              # no SPDX identifier exists for these terms
+publish = false                                                                 # it ships inside the wheels
+
+[lib]                                                                           # what the wheel loads as l._l
+name = "l_native"                                                               # maturin finds the built library under this name
+crate-type = ["cdylib"]                                                         # Python loads a C library, not a Rust one
+
+[features]                                                                      # which Pythons one build serves
+default = ["abi3"]                                                              # one wheel for every Python from 3.10
+abi3 = ["pyo3/abi3-py310"]                                                      # limits pyo3 to the C API that all of them keep
+
+[dependencies]                                                                  # the SDK for L's side, pyo3 for Python's
+l = { package = "l-native", path = "../rust", default-features = false }        # build.rs links libl or libembedl in its place
+pyo3 = { version = "0.29.3", features = ["extension-module"] }                  # no link to libpython: the interpreter that loads it has it already
+
+[build-dependencies]                                                            # for the build on this machine, not in the wheel
+pyo3-build-config = { version = "0.29.3", features = ["resolve-config"] }       # for build.rs: how an extension module links on each system
+
+[profile.release]                                                               # what every wheel is built with
+lto = "fat"                                                                     # inlines pyo3 and the SDK crate into the entry points
+codegen-units = 1                                                               # one unit gives the optimizer all of the crate at once
+strip = "symbols"                                                               # the wheel is smaller; Python finds its entry point without them

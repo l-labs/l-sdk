@@ -1,0 +1,12 @@
+{
+  "name": "l-labs",
+  "owner": { "name": "L Labs" },
+  "description": "The plugin of LSDk, from this folder",
+  "plugins": [
+    {
+      "name": "l",
+      "source": "./",
+      "description": "Skills and language servers for L: q, C, Rust, Python, lPy, SQL, Parquet and ClickHouse"
+    }
+  ]
+}

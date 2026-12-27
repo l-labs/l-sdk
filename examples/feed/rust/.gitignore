@@ -1,0 +1,2 @@
+# Cargo writes one when it builds; the only dependency is in this repository
+/Cargo.lock

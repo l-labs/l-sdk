@@ -1,0 +1,4 @@
+# Cargo writes one when an example or a test runs; the crate has no dependencies
+/Cargo.lock
+# The plugin example, copied to the name that 03_plugin.q loads
+/03_plugin.so

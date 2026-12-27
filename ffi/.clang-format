@@ -1,0 +1,3 @@
+# clang-format would wrap the comments that stand in column 81 of every line.
+DisableFormat: true
+SortIncludes: Never

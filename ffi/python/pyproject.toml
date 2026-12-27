@@ -1,0 +1,35 @@
+[build-system]                                                                  # how pip builds the wheel from this folder
+requires = ["maturin>=1.0,<2.0"]                                                # 2.0 may give the keys below another meaning
+build-backend = "maturin"                                                       # it runs cargo, then packs the extension with l/
+
+[project]                                                                       # what pip shows, and what it depends on
+name = "l-native"                                                               # the import name is l for both wheels, so the wheel's name tells them apart
+version = "0.0.0.dev0"                                                          # A source build; a release stamps its own (2026.12.23.1)
+description = "Python bindings for the L native SDK"                            # Describe the wheel in package listings
+requires-python = ">=3.10"                                                      # the abi3 build serves 3.10 and later
+license = "LicenseRef-Proprietary"                                              # no SPDX identifier exists for these terms
+license-files = ["LICENSE", "NOTICE"]                                           # links to the files at the top: pip puts their text beside the package
+authors = [{ name = "L Labs PBC" }]                                             # Credit the SDK authors
+maintainers = [{ name = "L Labs PBC" }]                                         # whom an index names as the contact
+
+[project.optional-dependencies]                                                 # import l needs none of them
+numpy = ["numpy>=1.26"]                                                         # to_numpy, from_numpy, and every vector that to_py returns
+arrow = ["numpy>=1.26", "pyarrow>=16"]                                          # l's Arrow conversion rewrites lanes with NumPy
+polars = ["numpy>=1.26", "polars>=2", "pyarrow>=16"]                            # Polars exchanges its columns as Arrow data
+pandas = ["pandas>=2", "pyarrow>=16"]                                           # columns arrive as pd.ArrowDtype, which pyarrow backs
+
+[tool.maturin]                                                                  # what the wheel is made of
+# Both distributions install the l package: l-native here (L_PROVIDER=embedl,
+# libembedl), l-client in client/ (L_PROVIDER=l, libl).  One cannot sit beside
+# the other in a single environment.
+module-name = "l._l"                                                            # l/__init__.py loads it: users import l, never l._l
+python-source = "."                                                             # the folder that holds l/
+sbom = { rust = false }                                                         # its list of crates names the folders of the machine that built it
+
+# Formatters would move the comments that stand in column 81 of every line.
+[tool.black]                                                                    # black and ruff look here for all files below ffi/python
+force-exclude = ".*"                                                            # also files that an editor names one by one
+[tool.ruff]                                                                     # its checks stay on: only the layout is ours
+force-exclude = true                                                            # an editor passes single files, which exclude alone lets through
+[tool.ruff.format]                                                              # what ruff would change
+exclude = ["*"]                                                                 # it finds no file

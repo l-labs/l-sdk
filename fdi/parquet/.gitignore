@@ -1,0 +1,4 @@
+# Keep Parquet build outputs local
+target/
+# Exclude Python bytecode caches
+__pycache__/

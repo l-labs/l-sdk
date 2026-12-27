@@ -1,0 +1,30 @@
+#!/bin/sh
+# Stands in for curl or wget, by its own name, and for GitHub: serves the
+# folders of $WEB_DIR, one a release. WEB=private: 404 for all. WEB=down: no net.
+# WEB=cut: an archive breaks off. WEB=bad: another one comes.
+
+for u; do :; done                                                               # the address is the last word
+echo "$u" >> "$WEB_DIR.log"                                                     # for the test to read
+case "${0##*/} $*" in                                                           # the one call of install.sh, for each
+  "curl -fsSL --connect-timeout 20 -D - -o "*" $u") f=$7 http="HTTP/2" ;;       # the headers go to standard output
+  "wget -S -t 2 -T 20 -O "*" $u") f=$7 http="  HTTP/1.1"; exec >&2 ;;           # wget has no other place for them
+  *) exit 9 ;;                                                                  # 9: words that it doesn't know
+esac                                                                            # f is where the file goes
+none() { echo "$http 404 "; echo "The requested URL returned error: 404" >&2    # as both say it
+  case $0 in *curl) exit 22 ;; *) exit 8 ;; esac; }                             # each has its own status
+at=https://github.com/l-labs/l-sdk/releases; r=${u#"$at/"}                      # no other address
+case ${WEB:-} in                                                                # the way that the test chose
+  down) echo "Could not resolve host: github.com" >&2; exit 6 ;;                # no answer at all
+  private) none ;;                                                              # GitHub doesn't say that it is there
+esac                                                                            # else it is public
+case $r in                                                                      # what is asked for
+  latest) t=$(ls "$WEB_DIR" | tail -n 1); echo "$http 302 "                     # the newest is
+    printf 'location: %s\r\n' "$at/tag/$t"                                      # the last by name
+    echo "$http 200 "; echo page > "$f" ;;                                      # where it led
+  download/*) r=$WEB_DIR/${r#download/}; [ -f "$r" ] || none                    # no such tag, or no such file
+    echo "$http 200 "; case ${WEB:-}:$r in                                      # the headers come before the file
+      cut:*.tar.gz) head -c 9 "$r" > "$f"; echo "cut short" >&2; exit 18 ;;     # some of it is there
+      bad:*.tar.gz) echo other > "$f" ;;                                        # status 0
+      *) cp "$r" "$f" ;; esac ;;                                                # all of it
+  *) exit 9 ;;                                                                  # a mistake in install.sh
+esac                                                                            # its status is ours

@@ -1,0 +1,43 @@
+# l-sql — High-performance PostgreSQL & ClickHouse SQL engine for L (DataFusion),
+# loaded via `2:` against the 32-call L native SDK.
+[package]                                                                       # read by cargo and by the licence list
+name = "l-sql"                                                                  # the crate; the library has its own name below
+version = "0.1.0"                                                               # it is not published, so L's own release number counts
+edition = "2021"                                                                # the same language rules as the SDK
+rust-version = "1.95"                                                           # older compilers are refused before anything builds
+license = "Apache-2.0"                                                          # the text is in LICENSE
+description = """PostgreSQL and ClickHouse SQL engine plugin for L \
+(Apache DataFusion)"""                                                          # one line of text, shown by cargo only
+
+[lib]                                                                           # the plugin itself
+name = "l_sql"                                                                  # sql.q looks for libl_sql
+crate-type = ["cdylib"]                                                         # L loads it at run time; no other crate uses it
+
+# Exact versions: a move of the engine is a change of its own. datafusion's
+# default features are off, so no Parquet, Avro or cryptography is built, and
+# of compression only what arrow-ipc brings; src/lib.rs names the functions a
+# session gets.
+[dependencies]                                                                  # each at one exact version
+l = { package = "l-native", path = "../rust", default-features = false }        # the L SDK
+arrow = { version = "=60.2.0", default-features = false }                       # columns, casts and types
+datafusion = { version = "=56.0.0", default-features = false, features = [      # the SQL engine
+    "sql",                                                                      # the planner from SQL text
+    "nested_expressions",                                                       # arrays, structs, maps and unnest
+    "math_expressions",                                                         # abs .. trunc
+    "datetime_expressions",                                                     # date_trunc, date_bin, to_char ..
+    "regex_expressions",                                                        # regexp_* and ~
+    "string_expressions",                                                       # concat, split_part, uuid ..
+    "unicode_expressions",                                                      # length, substr, strpos ..
+    "encoding_expressions",                                                     # encode and decode
+    "recursive_protection",                                                     # deep expressions grow the stack instead of overflowing it
+] }                                                                             # any other feature would only add to the library's size
+sqlparser = { version = "=0.63.0", features = ["visitor"] }                     # both dialects, and AST rewrites
+tokio = { version = "=1.55.0", default-features = false, features = [           # runs the plan
+    "rt-multi-thread"] }                                                        # one worker for each thread of L
+async-trait = "=0.1.92"                                                         # the table provider's trait
+futures = { version = "=0.3.34", default-features = false }                     # a scan's one-batch stream
+
+[profile.release]                                                               # what is shipped
+opt-level = 3                                                                   # speed over size
+lto = "fat"                                                                     # unused parts of the engine are left out
+codegen-units = 1                                                               # slower to build, better inlined

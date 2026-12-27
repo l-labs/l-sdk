@@ -1,0 +1,12 @@
+{                                                                               /* one unnamed version: L asks for names only */
+  global:                                                                       /* what stays visible in the library */
+    l_abi;                                                                      /* lets L check that the library fits its version */
+    l_plugin_sql_exec;                                                          /* `.sql.query`, `.sql.tables` and `.sql.meta` */
+    l_plugin_sql_explain;                                                       /* `.sql.explain`: plans without running */
+    l_plugin_sql_last;                                                          /* `.sql.last`: the report of one statement */
+    l_plugin_sql_parse;                                                         /* `.sql.parse`: checks a text */
+    l_plugin_sql_reset;                                                         /* `.sql.reset`: empties counters, report and views */
+    l_plugin_sql_stat;                                                          /* `.sql.stat`: the counters */
+  local:                                                                        /* hidden, so nothing in here can clash with L's own names */
+    *;                                                                          /* Rust, DataFusion and the C probes */
+};                                                                              /* the linker takes this file from build.rs */

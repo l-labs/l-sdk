@@ -1,0 +1,97 @@
+"""Use L and Python in a single process. Access l to start on first use."""
+from pathlib import Path                                                        # Locate libraries relative to this module
+import shutil                                                                   # Remove the temporary link folder
+import sys                                                                      # Check interpreter version and loaded modules
+import tempfile                                                                 # Hold a blank-free name for the bindings file
+
+_session = None                                                                 # Defer session creation until first access
+_owned = False                                                                  # Track whether lPy owns shutdown
+
+
+def _sdk():                                                                     # Resolve the native SDK provider
+    """The l package; a wheel's own provider in _lib is loaded first."""
+    if "l" not in sys.modules:                                                  # Respect an already imported provider
+        import ctypes                                                           # Load the bundled shared library directly
+        for lib in (Path(__file__).resolve().parent / "_lib"                    # Only a wheel has this folder
+                    ).glob("libembedl*"):                                       # One file, whose ending differs by platform
+            ctypes.CDLL(str(lib), mode=ctypes.RTLD_GLOBAL)                      # Expose provider symbols to the plugin
+    import l                                                                    # only now: it links against the library loaded above
+    return l                                                                    # the callers take HOST, EMBED and READ_ONLY from it
+
+
+def _blank(path):                                                               # Does L cut this file name short
+    return " " in str(path) or "\t" in str(path)                                # A tab counts as a blank
+
+
+def attach(ctx):                                                                # Connect lPy to a running embedded context
+    """Use an existing embedded l.Ctx (l.start(l.EMBED)). Its caller still
+    owns shutdown; stopping or dropping it releases lPy's Python roots."""
+    global _session                                                             # Share the attached context across calls
+    if _session is ctx:                                                         # Allow repeated attachment to the same context
+        return l                                                                # Reuse the live namespace
+    if _session is not None:                                                    # Protect an existing attachment
+        raise RuntimeError("lPy already has an L session")                      # Refuse to replace a live session
+    if sys.version_info[:2] != (@Python3_VERSION_MAJOR@,                        # The version it was built for,
+                                @Python3_VERSION_MINOR@):                       # filled in by the build
+        raise ImportError("Use the CPython version that built this lPy module") # lpy.so uses that version's C API
+    sdk = _sdk()                                                                # Resolve the provider before opening a connection
+    root = Path(__file__).resolve().parent / "_lib"                             # Prefer the installed wheel layout
+    if not root.is_dir():                                                       # Handle a build outside the wheel
+        root = root.parent.parent                                               # Find the plugin in the build tree
+    path = bytes(root).hex()                                                    # Encode path bytes safely for L source
+    short = _blank(root) and tempfile.mkdtemp(                                  # L ends a file name at a blank, so use a fresh short one
+        dir="/tmp" if _blank(tempfile.gettempdir()) else None)                  # In TMPDIR, unless that has a blank as well
+    file = Path(short or root) / "p.q"                                          # Name the bindings file as L will load it
+    try:                                                                        # Remove the short name whatever happens
+        if short:                                                               # Only a package path with a blank needs it
+            file.symlink_to(root / "p.q")                                       # Point it at the installed file
+        with ctx.open(sdk.HOST) as conn:                                        # Use a temporary connection to this process
+            conn.eval(f'.p.path:"c"$0x{path};42')                               # Set the plugin directory, the real one
+            conn.eval('system "l ","c"$0x' + bytes(file).hex() + ";42")         # Load the bindings
+            conn.eval('.p.e "";42')                                             # Initialize Python through the statement entry point
+    finally:                                                                    # Runs after success and failure
+        if short:                                                               # Leave nothing behind
+            shutil.rmtree(short)                                                # Removes the link, not the file it names
+    ctx._on_stop(globals().pop("_before_stop"))                                 # Transfer the shutdown hook to the context
+    _session = ctx                                                              # Remember the successfully initialized context
+    return l                                                                    # Expose its live bindings
+
+
+def start(*, workers=0, read_only=False, home=None):                            # Create an embedded context owned by lPy
+    """Start an embedded L context and return the live L namespace."""
+    global _owned                                                               # Record shutdown responsibility at module scope
+    sdk = _sdk()                                                                # Load the provider for context creation
+
+    if _session is not None:                                                    # Check for an active session before starting
+        raise RuntimeError("lPy already has an L session")                      # Prevent a second embedded session
+    ctx = sdk.start(sdk.EMBED, workers, sdk.READ_ONLY if read_only else 0,      # Pass worker count and optional read-only flag
+                    home)                                                       # Forward the requested home directory
+    try:                                                                        # Guard initialization after context creation
+        runtime = attach(ctx)                                                   # Install the bridge on the new context
+    except BaseException:                                                       # Handle any failure during attachment
+        ctx.stop()                                                              # Release the partial session
+        raise                                                                   # Propagate the original error
+    _owned = True                                                               # Take responsibility for stopping this context
+    return runtime                                                              # Return the attached namespace
+
+
+def stop():                                                                     # End a session created by start
+    """Stop an L session created by lPy. Shutdown is final."""
+    global _owned                                                               # Update the module's ownership flag
+    if not _owned:                                                              # Protect externally managed contexts
+        raise RuntimeError("lPy does not own this session")                     # Require the owner to stop its own context
+    _session.stop()                                                             # Run context teardown and registered hooks
+    _owned = False                                                              # Prevent repeated shutdown
+
+
+def __getattr__(name):                                                          # Resolve lazily installed module exports
+    if name in ("l", "Table", "Symbols", "array"):                              # Limit automatic startup to supported names
+        start()                                                                 # Initialize the runtime on first access
+        return globals()[name]                                                  # Return the export installed by startup
+    if name == "__version__":                                                   # Report the release without starting L
+        from importlib import metadata                                          # Read the installed wheel's metadata on demand
+        try:                                                                    # Prefer the version stamped by the release
+            return metadata.version("l-native")                                 # Name the distribution that contains lPy
+        except metadata.PackageNotFoundError:                                   # Handle a build tree without an installed wheel
+            return "0.0.0.dev0"                                                 # Mark a development build
+    raise AttributeError(name)                                                  # Preserve normal missing-attribute behavior

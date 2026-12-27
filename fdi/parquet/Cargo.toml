@@ -1,0 +1,62 @@
+# l-parquet — Apache Parquet reader/writer for L, loaded via `2:`.
+# cdylib only: the L host binary dlopens the library; the host ABI symbols
+# resolve against the host process at load time.
+[package]                                                                       # Describe the plugin crate
+name = "l-parquet"                                                              # The name in Cargo.lock and in build messages
+version = "0.1.0"                                                               # Our own count; it does not follow L's releases
+edition = "2021"                                                                # The rules that the sources are written in
+license = "Apache-2.0"                                                          # Declare the plugin license
+description = "Apache Parquet reader/writer for L (bind via 2:)"                # 2: is the verb of L that loads it
+
+[lib]                                                                           # One target: there is no Rust API to use
+name = "l_parquet"                                                              # Makes libl_parquet, the library that .pq looks for
+crate-type = ["cdylib"]                                                         # A C library without Rust metadata
+
+[dependencies]                                                                  # What the plugin links
+bytes = "1"                                                                     # The type that the parquet crate passes pages in
+l = { package = "l-native", path = "../../ffi/rust", default-features = false } # The SDK; no provider: the L that loads us has the calls
+# arrow-rs does all Parquet format work; matching major versions required.
+#
+# The decoder consumes the row-group/page indexing behavior of 55.2.
+# Page runs lean on three more internals: SerializedPageReader's `Pages`
+# state (a gap before the first location is taken for a dictionary page,
+# serialized_reader.rs:586-592; its page ordinal only keys decryption,
+# which stays off). Re-read `plan` and `pages_of` when updating it.
+arrow = { version = "=55.2", default-features = false, features = ["ipc"] }     # Match the decoder version and enable IPC
+# The UUID extension type (guid columns): arrow-schema directly, because
+# arrow does not re-export its `extension` module.
+arrow-schema = { version = "=55.2", features = ["canonical_extension_types"] }  # Represent GUID columns with the UUID extension
+parquet = { version = "=55.2", default-features = false, features = [           # Exact version: read.rs uses its page reader closely
+  "arrow", "zstd", "snap", "lz4", "flate2", "brotli",                           # Arrow batches, and every codec that files come with
+  "simdutf8", "arrow_canonical_extension_types", "experimental"] }              # Fast text checks, UUID columns, and the page decoders
+# Page bodies decode through one zstd context per worker (read.rs Pages),
+# in one pass sized by the frame's bound (experimental: decompress_bound).
+zstd = { version = "0.13", default-features = false, features = [               # The version that the parquet crate links too
+  "experimental"] }                                                             # decompress_bound sizes a page before it is decoded
+# simdutf8's run-time AVX2/SSE4.2 choice is its `std` feature: parquet
+# takes it without, and nothing else in the tree names it.
+simdutf8 = { version = "0.1.5", features = ["std"] }                            # Allow runtime SIMD selection for UTF-8 checks
+# pthread mutexes for the hand-offs TSan must see (fdi/shared/pool.rs Lock).
+libc = "0.2"                                                                    # Use native file reads and synchronization
+# Profiling only, and only when asked for.
+hotpath = { version = "0.23", optional = true, default-features = false }       # Keep the profiler optional
+
+
+[features]                                                                      # Expose opt-in diagnostics
+# `--features hotpath` turns the `hp!` guards and the `#[cfg_attr(...,
+# hotpath::measure)]` annotations into live per-function timing, printed
+# when the entry point returns; `hotpath-alloc` adds allocation bytes.
+# The default build has neither the dependency nor the code.
+hotpath = ["dep:hotpath", "hotpath/hotpath"]                                    # Enable per-function timing
+# TSan's positive control, never shipped: read tasks race on one buffer
+# with no lock, so a TSan run must report it.
+tsan_probe = []                                                                 # Enable the race detector control case
+# Test only, never shipped: writer task 37 panics in its worker, the case a
+# worker that never deposits its chunk must not hang the rest on.
+fail_probe = []                                                                 # Exercise worker failure handling
+hotpath-alloc = ["hotpath", "hotpath/hotpath-alloc"]                            # Add allocation counts to timing data
+
+[profile.release]                                                               # Tune the shipped shared library
+opt-level = 3                                                                   # Cargo's default, stated so that nobody lowers it
+lto = true                                                                      # One library: calls into the crates can be inlined
+codegen-units = 1                                                               # Smaller and faster code for a longer build

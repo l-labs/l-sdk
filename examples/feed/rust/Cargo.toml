@@ -1,0 +1,10 @@
+[package]                                                                       # A program of its own, outside the crate l-native
+name = "feed"                                                                   # target/release/feed
+version = "0.1.0"                                                               # It is an example, not a release
+edition = "2021"                                                                # As the SDK's crate
+rust-version = "1.89"                                                           # What l-native needs
+license = "LicenseRef-Proprietary"                                              # The licence text is ../../../LICENSE
+publish = false                                                                 # It stays in this repository
+
+[dependencies]                                                                  # Nothing but the SDK
+l = { package = "l-native", path = "../../../ffi/rust" }                        # In your own program: the path of LSDk/ffi/rust

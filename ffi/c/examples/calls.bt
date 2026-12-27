@@ -1,0 +1,53 @@
+// calls.bt: the SDK calls one process makes, how long they take, how they
+// end, and how the lanes of each reply reached it.
+//   sudo ./ltrace PID calls.bt 10
+// PID is a C, Rust or Python program with libl or libembedl loaded, or an L
+// that runs C or Rust plugins. A call over 50 ms prints a line as it ends.
+// "not OK" counts every status but L_OK, so an l_recv that found nothing yet
+// (L_AGAIN) is one of them. MS holds the calls made inside a call as well.
+config = { print_maps_on_exit = false; }                                        // END prints the tables
+BEGIN {                                                                         // names for the numbers the probes carry
+  @k[0] = "l_start"; @k[1] = "l_stop"; @k[2] = "l_open"; @k[3] = "l_close";     // kinds, as in docs/SDK.md, "USDT probes"
+  @k[4] = "l_eval"; @k[5] = "l_call"; @k[6] = "l_send"; @k[7] = "l_recv";       // queries and messages
+  @k[8] = "l_dumps"; @k[9] = "l_loads"; @k[10] = "l_read"; @k[11] = "l_write";  // data
+  @k[12] = "l_pfor"; @k[13] = "plugin"; @k[14] = "bind"; @k[15] = "boot";       // plugin: L calls your verb; bind: 2:
+  @k[16] = "workers"; @k[17] = "builtins"; @k[18] = "q.q";                      // the stages of an embedded start
+  @s[0] = "ok"; @s[1] = "L_ARG"; @s[2] = "L_TYPE"; @s[3] = "L_RANGE";           // l_status, as in l.h: 0 to 3
+  @s[4] = "L_MISSING"; @s[5] = "L_UNSUPPORTED"; @s[6] = "L_COPY";               // a value or a feature that is not there, or lanes not lent
+  @s[7] = "L_AGAIN"; @s[8] = "L_TIMEOUT"; @s[9] = "L_CLOSED";                   // nothing yet, too late, or over
+  @s[10] = "L_THREAD"; @s[11] = "L_BUSY"; @s[12] = "L_IO";                      // the wrong moment, or the socket failed
+  @s[13] = "L_REMOTE"; @s[14] = "L_ENGINE"; @s[15] = "L_LIMIT";                 // an error of the peer, of L, or a limit
+  @s[16] = "L_CALLBACK"; @s[17] = "L_OVERLAP"; @s[18] = "L_INCOMPLETE";         // raised by your callbacks, or by a writer
+  @s[19] = "failed";                                                            // no status of l.h: a bind or a stage of the start only fails or not
+  @h[0] = "decoded"; @h[1] = "in place"; @h[2] = "mapped";                      // how a reply arrived
+  @h[3] = "offered"; @h[4] = "refused";                                         // an L server's side: the client maps it, or gets a copy
+}                                                                               // the probes send numbers to stay cheap
+usdt:L_BIN:l:sdk__call__start {                                                 // a call begins on this thread
+  $d = @d[tid, arg0] + 1; @d[tid, arg0] = $d; @t[tid, arg0, $d] = (int64)nsecs; // one of a kind can run inside another
+}                                                                               // its time is kept until it ends
+usdt:L_BIN:l:sdk__call__done /@d[tid, arg0] > 0/ {                              // it ends; one begun before the trace is left out
+  $d = @d[tid, arg0]; $us = (uint64)((int64)nsecs - @t[tid, arg0, $d]) / 1000;  // microseconds
+  $x = delete(@t, (tid, arg0, $d)); @d[tid, arg0] = $d - 1;                     // the call around it is next
+  $s = arg0 > 13 && arg2 == 1 ? (uint64)19 : (uint64)arg2;                      // bind, boot and what follows send 1 for a failure
+  @n[arg0] = count(); @us[arg0] = sum($us); @max[arg0] = max($us);              // by kind
+  @bad[arg0] = sum(arg2 != 0 ? 1 : 0);                                          // and those that did not end with L_OK
+  if (arg2 != 0) { @not_ok[@k[arg0], @s[$s]] = count(); }                       // their status, by name
+  if ($us > 50000) {                                                            // worth a line of its own
+    printf("SLOW %6ld ms  %-8s n %-8ld %s  thread %d\n",                        // n: source bytes, arguments, lanes..
+           $us / 1000, @k[arg0], arg1, @s[$s], tid);                            // and how it ended
+  }                                                                             // a fast call shows only in the tables at the end
+}                                                                               // @d keeps a 0 for each thread and kind that has come to rest
+usdt:L_BIN:l:sdk__reply {                                                       // the lanes of one reply
+  $h = arg0 == 3 && arg2 == 0 ? (uint64)4 : (uint64)arg0;                       // an offer of no columns is a refused one
+  @rn[$h] = count(); @rb[$h] = sum(arg1);                                       // replies and bytes, by the way they came
+}                                                                               // a mapped reply counts once for each column, then once as "in place"
+END {                                                                           // at the end of the run
+  printf("\n  CALL         COUNT  NOT OK          MS  MEAN US   MAX US\n");     // one row for each kind seen
+  for ($kv : @n) { $c = (uint64)$kv.1; $u = (uint64)@us[$kv.0];                 // calls and time
+    printf("  %-9s %8ld %7ld %11ld %8ld %8ld\n", @k[$kv.0], $c,                 // its row
+           (int64)@bad[$kv.0], $u / 1000, $u / $c, (int64)@max[$kv.0]); }       // time is summed over all threads
+  printf("\n  REPLIES      COUNT          KB\n");                               // how their lanes arrived
+  for ($kv : @rn) { printf("  %-9s %8ld %11ld\n", @h[$kv.0], (int64)$kv.1,      // one row for each way
+                           (uint64)@rb[$kv.0] / 1024); }                        // kilobytes
+  printf("\n"); print(@not_ok);                                                 // the calls that did not end well
+}                                                                               // bpftrace prints no map after this

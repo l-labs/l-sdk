@@ -1,0 +1,553 @@
+abs	abs	the absolute value	abs -3 0 2.5  ->  3 0 2.5
+acos	acos	arccosine, radians	acos 1 0  ->  0 1.570796
+aj	aj	as-of join: for each left row take the last right row at or before it; a right null on a shared column overrides the left	aj[`t;([]t:1 3;s:`a`a);([]t:0 2;s:`a`a;p:10 20)]  ->  t s p / ------ / 1 a 10 / 3 a 20
+aj0	aj0	as-of join keeping the right table's own join column value	aj0[`t;([]t:1 3;s:`a`a);([]t:0 2;s:`a`a;p:10 20)]  ->  t s p / ------ / 0 a 10 / 2 a 20
+ajf	ajf	as-of join that fills: a null in the matched right row keeps the left value	ajf[`s`t;([]s:`a`a`a;t:1 2 3;p:1 2 3.);([]s:`a`a;t:0 2;p:0n 9.)]  ->  s t p / ----- / a 1 1 / a 2 9 / a 3 9
+ajf0	ajf0	`ajf` keeping the right table's own join column value	ajf0[`s`t;([]s:`a`a`a;t:1 2 3;p:1 2 3.);([]s:`a`a;t:0 2;p:0n 9.)]  ->  s t p / ----- / a 0 1 / a 2 9 / a 2 9
+all	all	1b if every item is non-zero	all 1 2 3  ->  1b
+and	and	minimum, and logical AND on booleans	1b and 0b  ->  0b
+any	any	1b if any item is non-zero	any 0 0 3  ->  1b
+asc	asc	sort ascending, stamping the `` `s `` attribute	asc 3 1 2  ->  `s#1 2 3
+asin	asin	arcsine, radians	asin 1 0  ->  1.570796 0
+asof	asof	as-of lookup: the last row of x at or before each row of y	([]t:1 3;p:10 20) asof ([]t:enlist 2)  ->  p / -- / 10
+atan	atan	arctangent, radians	atan 1 0  ->  0.7853982 0
+attr	attr	the attribute on x: ``` `s ``` ``` `u ``` ``` `p ``` ``` `g ``` or ``` ` ```	attr asc 3 1 2  ->  `s
+avg	avg	arithmetic mean, nulls skipped	avg 1 2 3 4  ->  2.5
+avgs	avgs	running averages	avgs 1 2 3 4  ->  1 1.5 2 2.5
+bin	bin	binary search: index of the last item <= y in sorted x	0 2 4 6 bin 3 4  ->  1 2
+binr	binr	binary search: the index of the first item of sorted x that is >= y; of equal items the first. Below the range 0, above it `count x`.	0 2 4 6 8 binr 5  ->  3
+by	by	the grouping clause of a query. It isn't reserved: `by:5` is allowed, but `.Q.id` renames a column `by`	select sum v by k from ([]k:`a`b`a;v:1 2 3)  ->  k| v / -| - / a| 4 / b| 2
+ceiling	ceiling	round up to a long	ceiling 1.2 -1.2  ->  2 -1
+cols	cols	the column names of a table	cols ([]a:1 2;b:3 4)  ->  `a`b
+cor	cor	correlation coefficient	1 2 3 4 cor 2 4 6 8  ->  1f
+cos	cos	cosine, radians	cos 0 1  ->  1 0.5403023
+cosh	cosh	hyperbolic cosine	cosh 0 1  ->  1 1.543081
+count	count	number of items; 1 for an atom	count 1 2 3  ->  3
+cov	cov	covariance	1 2 3 4 cov 2 4 6 8  ->  2.5
+cross	cross	cross product: every pair	1 2 cross `a`b  ->  1 `a / 1 `b / 2 `a / 2 `b
+csv	csv	the comma character, for 0: and vs	csv  ->  ","
+cut	cut	cut a list into pieces of n items, or at the given indices	2 cut til 6  ->  0 1 / 2 3 / 4 5
+cvr	cvr	what `cov`, `cor` and `scov` use where they can't take the fast way: `[x;y;c]` with c 0, 1 or 2 for the three	cvr[1 2 3 4;2 4 6 8;1b]  ->  1f
+delete	delete	delete rows or columns from a table	delete b from ([]a:1 2;b:3 4)  ->  a / - / 1 / 2
+deltas	deltas	differences from the previous item	deltas 1 3 6 10  ->  1 2 3 4
+desc	desc	sort descending	desc 3 1 2  ->  3 2 1
+dev	dev	population standard deviation	dev 1 2 3 4  ->  1.118034
+differ	differ	1b where an item differs from its predecessor	differ 1 1 2 2 3  ->  10101b
+distinct	distinct	the distinct items, in first-seen order	distinct 1 2 1 3 2  ->  1 2 3
+div	div	integer division, rounding toward negative infinity	-7 div 2  ->  -4
+do	do	evaluate the body n times	{x:0;do[3;x+:2];x}[]  ->  6
+dsave	dsave	`(dir;partition) dsave names`: splay the named tables into a partition, with `` `p# `` on the first column; answers the names	{d:first system"mktemp -d /tmp/lref.XXXXXX";dt1::([]s:`a`a`b;v:1 2 3);dsave[(hsym`$d),`2026.01.01;`dt1]}[]  ->  `dt1
+each	each	apply f to each item	count each ("ab";"cde")  ->  2 3
+ej	ej	equi-join on the named columns	ej[`a;([]a:1 2;b:3 4);([]a:1 2;c:5 6)]  ->  a b c / ----- / 1 3 5 / 2 4 6
+ema	ema	exponential moving average	0.5 ema 1 2 3  ->  1 1.5 2.25
+enlist	enlist	wrap the arguments in a one-item list	enlist 1 2 3  ->  1 2 3
+eval	eval	evaluate a parse tree	eval (+;2;3)  ->  5
+except	except	the items of x that are not in y	1 2 3 4 except 2 4  ->  1 3
+exec	exec	q-SQL exec: the column value, not a table	exec a from ([]a:1 2 3)  ->  1 2 3
+exit	exit	end the process with status x	exit 0  ->  ends L
+exp	exp	e to the power x	exp 0 1  ->  1 2.718282
+fby	fby	aggregate a column by a grouping, inside a where clause	select from ([]a:1 2 3 4;g:`x`x`y`y) where a=(max;a) fby g  ->  a g / --- / 2 x / 4 y
+fills	fills	forward-fill nulls	fills 1 0N 0N 4  ->  1 1 1 4
+first	first	the first item; an atom is its own first	first 1 2 3  ->  1
+fkeys	fkeys	the foreign-key columns of a table and their targets	{`kf set ([a:1 2]b:3 4);fkeys ([]f:`kf$1 2)}[]  ->  f| kf
+flip	flip	transpose; dict to table and back	flip `a`b!(1 2;3 4)  ->  a b / --- / 1 3 / 2 4
+floor	floor	round down to a long	floor 1.8 -1.8  ->  1 -2
+from	from	the clause of a query that names its table. It isn't reserved: `from:5` is allowed, but `.Q.id` renames a column `from`	select from ([]a:1 2)  ->  a / - / 1 / 2
+get	get	the value at a name, a handle or a file path	{a::42;get `a}[]  ->  42
+getenv	getenv	the value of an environment variable, as a char vector	{`LREF setenv "on";getenv `LREF}[]  ->  "on"
+group	group	a dict from each distinct item to the indices where it occurs	group "abcab"  ->  a| 0 3 / b| 1 4 / c| ,2
+gtime	gtime	local time to UTC, for a timestamp or a datetime; any other type raises `'type`	gtime 2026.01.01D00:00:00.000000000  ->  2026.01.01D00:00:00.000000000
+hclose	hclose	close a handle	hclose hopen `$":fifo://dev/null"  ->  (prints nothing)
+hcount	hcount	the bytes of a file; a pipe is read to its end	hcount `:/etc/hostname  ->  7
+hdel	hdel	delete a file	hdel `$":",(first system"mktemp /tmp/lref.XXXXXX")  ->  `:/tmp/lref.Xw5YvV
+hopen	hopen	open a file, a process (`` `::5000 ``, `` `:host:5000:user:password ``) or a pipe (`` `$":fifo://path" ``); answers the handle	hopen `$":",(first system"mktemp /tmp/lref.XXXXXX")  ->  3i
+hsym	hsym	make a file/host symbol out of a name	hsym `a.txt  ->  `:a.txt
+iasc	iasc	the indices that sort x ascending	iasc 3 1 2  ->  1 2 0
+idesc	idesc	the indices that sort x descending	idesc 3 1 2  ->  0 2 1
+if	if	evaluate the body when the condition is non-zero	{x:0;if[1b;x:9];x}[]  ->  9
+ij	ij	inner join on the right table's key. On a column of both tables the right row wins, nulls included	ij[([]a:1 2;b:3 4);`a xkey ([]a:1 2;b:0N 9)]  ->  a b / --- / 1   / 2 9
+ijf	ijf	`ij` that fills: a null in the matched right row keeps the left value	ijf[([]a:1 2;b:3 4);`a xkey ([]a:1 2;b:0N 9)]  ->  a b / --- / 1 3 / 2 9
+in	in	membership: 1b where an item of x is in y	2 5 in 1 2 3  ->  10b
+insert	insert	append rows to a named table, in place	{t::([]a:1 2);insert[`t;enlist 3];t}[]  ->  a / - / 1 / 2 / 3
+inter	inter	the items of x that are also in y	1 2 3 4 inter 2 4 6  ->  2 4
+inv	inv	matrix inverse	inv (2 0f;0 2f)  ->  0.5 0 / 0   0.5
+key	key	the keys of a dict, the columns of a keyed table, the names in a namespace, the files in a directory	key `a`b!1 2  ->  `a`b
+keys	keys	the key column names of a keyed table	keys `a xkey ([]a:1 2;b:3 4)  ->  ,`a
+last	last	the last item	last 1 2 3  ->  3
+like	like	pattern match: * ? and [] classes	"abc" like "a*"  ->  1b
+lj	lj	left join on the right table's key: adds its columns. On a column of both tables a matched right row wins, nulls included	lj[([]a:1 2;b:3 4);`a xkey ([]a:1 2;c:5 6)]  ->  a b c / ----- / 1 3 5 / 2 4 6
+ljf	ljf	`lj` that fills: a null in the matched right row keeps the left value	ljf[([]a:1 2;b:3 4);`a xkey ([]a:1 2;b:0N 9)]  ->  a b / --- / 1 3 / 2 9
+load	load	put what `save` wrote back into the workspace	{d:first system"mktemp -d /tmp/lref.XXXXXX";lvv::`a`b;save hsym `$d,"/lvv";lvv::0;load hsym `$d,"/lvv";lvv}[]  ->  `a`b
+log	log	natural logarithm	log 1 0  ->  0 -0w
+lower	lower	lower case, of a string, symbols or a list of them	lower "ABC"  ->  "abc"
+lsq	lsq	least-squares: x divided by matrix y	enlist[2 4f] lsq enlist 1 2f  ->  2
+ltime	ltime	UTC to local time, for a timestamp or a datetime; any other type raises `'type`	ltime 2026.01.01D00:00:00.000000000  ->  2026.01.01D00:00:00.000000000
+ltrim	ltrim	drop the nulls at the start: the blanks of a string. A list of strings, a table or a dict: each item. An atom stays as it is, but a symbol, a guid or a blank raises `'type`	ltrim "  ab"  ->  "ab"
+lwr	lwr	`lower` in k	k)lwr "ABC"  ->  "abc"
+mall	mall	`moments` of one list	mall 1 2 3 4  ->  n   | 4 / sum | 10 / avg | 2.5 / var | 1.25 / dev | 1.118034 / svar| 1.666667 / sdev| 1.290994
+mavg	mavg	moving average over a window	3 mavg 1 2 3 4  ->  1 1.5 2 3
+max	max	the greatest item, nulls skipped; for characters a blank is the null. A float too small for the normal format can read as 0	max 3 1 4  ->  4
+maxs	maxs	running maxima	maxs 1 3 2 4  ->  1 3 3 4
+mcount	mcount	moving count of non-nulls over a window	3 mcount 1 0N 3 4  ->  1 1 2 2
+md5	md5	RFC 1321 digest of a char vector (a char atom: its octal escape)	md5 "hello"  ->  0x5d41402abc4b2a76b9719d911017c592
+mdev	mdev	moving standard deviation over a window	3 mdev 1 2 3 4  ->  0 0.5 0.8164966 0.8164966
+mfn	mfn	the statistic y from the states of several parts, given as columns: 0 `var`, 1 `dev`, 2 `svar`, 3 `sdev`, 4 `cov`, 5 `cor`, 6 `scov`. Queries over partitions use this and the next four	mfn[(4 4f;2.5 2.5;0 0f;5 5f);0i]  ->  1.25
+mfx	mfx	one word of `mst1 x`: `[x;y;z]` with z its number and y the statistic it is for	mfx[1 2 3 4;0i;1i]  ->  2.5
+mfy	mfy	one word of `mst2[x;y]`: `[x;y;z;k]` with k its number and z the statistic it is for	mfy[1 2 3 4;2 4 6 8;4i;0i]  ->  4f
+med	med	median of the non-null items; `0n` if none	med 1 2 3 4  ->  2.5
+meta	meta	a table of column name, type, attribute and foreign key	meta ([]a:1 2;b:`x`y)  ->  c| t f a / -| ----- / a| j / b| s
+min	min	the least item, nulls skipped; for characters a blank is the null. A float too small for the normal format can read as 0	min 3 1 4  ->  1
+mins	mins	running minima	mins 3 1 4 0  ->  3 1 1 0
+mmax	mmax	moving maximum over a window. Nulls are skipped; a window of nothing else answers what `max` of nothing does	3 mmax 1 3 2 4  ->  1 3 3 4
+mmin	mmin	moving minimum over a window. Nulls are skipped; a window of nothing else answers what `min` of nothing does	3 mmin 3 1 4 0  ->  3 1 1 0
+mmu	mmu	matrix multiply	(1 2f;3 4f) mmu (1 0f;0 1f)  ->  1 2 / 3 4
+mod	mod	remainder, taking the sign of the divisor	-7 mod 3  ->  2
+modw	modw	`mod` in k	k)7 8 modw 3  ->  1 2
+moments	moments	a dict of count, sum, mean, variance, deviation and the two sample forms; of a dict, for each of its values	moments 1 2 3 4  ->  n   | 4 / sum | 10 / avg | 2.5 / var | 1.25 / dev | 1.118034 / svar| 1.666667 / sdev| 1.290994
+mr	mr	one statistic by its number: 0 variance, 1 deviation, 2 sample variance, 3 sample deviation, else the median	1 2 3 4 mr 0  ->  1.25
+mst1	mst1	the state of a list from which `var` and the like can be computed: the count, the mean in two words, and the sum of the squared differences from it	mst1 1 2 3 4  ->  4 2.5 0 5
+mst2	mst2	the state of a pair of lists from which `cov` and `cor` can be computed: the count, both means, the sum of the products, and the two sums of squares	mst2[1 2 3 4;2 4 6 8]  ->  4 2.5 0 5 0 10 5 20
+msum	msum	moving sum over a window	3 msum 1 2 3 4  ->  1 3 6 9
+neg	neg	the value with the other sign	neg 1 -2 3  ->  -1 2 -3
+next	next	shift left by one, filling the tail with a null	next 1 2 3  ->  2 3 0N
+not	not	1b where x is zero	not 0 1 2  ->  100b
+null	null	1b where x is a null	null 1 0N 3  ->  010b
+or	or	maximum, and logical OR on booleans	1b or 0b  ->  1b
+over	over	fold: apply a function of two arguments along a list; with one argument, repeat it until nothing changes	(+) over 1 2 3 4  ->  10
+parse	parse	parse a string into a parse tree	parse "2+3"  ->  + / 2 / 3
+peach	peach	apply f to each item, in parallel	count peach ("ab";"cde")  ->  2 3
+pj	pj	plus join: add the right table's columns into the left's	pj[([]a:1 2;c:3 4);`a xkey ([]a:1 2;c:5 6)]  ->  a c / ---- / 1 8 / 2 10
+prd	prd	product of the items	prd 1 2 3 4  ->  24
+prds	prds	running products	prds 1 2 3 4  ->  1 2 6 24
+prev	prev	shift right by one, filling the head with a null	prev 1 2 3  ->  0N 1 2
+prior	prior	apply a dyad to each item and its predecessor	(-) prior 1 3 6  ->  1 2 3
+rand	rand	a random item, or a random number below x	{system"S 42";rand 10}[]  ->  6
+rank	rank	the position each item would take in the sorted list	rank 3 1 2  ->  2 0 1
+ratios	ratios	ratio of each item to its predecessor	ratios 1 2 6  ->  1 2 3f
+raze	raze	join the items of a list of lists	raze (1 2;3 4)  ->  1 2 3 4
+read0	read0	read a text file as a list of lines; a pipe or standard input	read0 `:/etc/hostname  ->  "myhost"
+read1	read1	read a file as bytes; a pipe is read to its end	read1 `:/etc/hostname  ->  0x6d79686f73740a
+reciprocal	reciprocal	1 divided by x	reciprocal 2 4  ->  0.5 0.25
+reval	reval	evaluate a parse tree read-only while a client is answered (`-24!`)	reval (+;2;3)  ->  5
+reverse	reverse	reverse the order	reverse 1 2 3  ->  3 2 1
+rload	rload	load a splayed table a `rsave` wrote	{d:first system"mktemp -d /tmp/lref.XXXXXX";rt2::([]a:1 2);rsave hsym `$d,"/rt2";rt2::0;rload hsym `$d,"/rt2";rt2}[]  ->  a / - / 1 / 2
+rotate	rotate	rotate a list left by x (right if negative)	2 rotate til 5  ->  2 3 4 0 1
+rsave	rsave	save a table splayed, one file per column	{d:first system"mktemp -d /tmp/lref.XXXXXX";rtt::([]a:1 2;b:3 4);rsave hsym `$d,"/rtt";rtt::0;rload hsym `$d,"/rtt";rtt}[]  ->  a b / --- / 1 3 / 2 4
+rset	rset	assign a value to the global of a name	{rset[`a;42];a}[]  ->  42
+zsv	zsv	check three numbers for `(f;lbs;alg;lvl) set x`: `::` if they are valid, else the error	(::)~zsv 17 2 6  ->  1b
+rtrim	rtrim	drop the nulls at the end, as `ltrim` does at the start	rtrim "ab  "  ->  "ab"
+save	save	write a global to a file; the extension picks the format	{d:first system"mktemp -d /tmp/lref.XXXXXX";svv::1 2 3;save hsym `$d,"/svv";svv::0;load hsym `$d,"/svv";svv}[]  ->  1 2 3
+scan	scan	`over`, keeping every step: the running results of a fold	(+) scan 1 2 3 4  ->  1 3 6 10
+scov	scov	sample covariance	1 2 3 4 scov 2 4 6 8  ->  3.333333
+sdev	sdev	sample standard deviation	sdev 1 2 3 4  ->  1.290994
+select	select	q-SQL select: a table out	select a from ([]a:1 2 3) where a>1  ->  a / - / 2 / 3
+set	set	assign a value to a name or write it to a file	{`lrefv set 42;lrefv}[]  ->  42
+setenv	setenv	set an environment variable; the value is a char VECTOR. A client can't if the server runs with `-b`, nor inside `reval`	{`LREF setenv "on";getenv `LREF}[]  ->  "on"
+sgn	sgn	the sign as an int, in k; `signum` uses it	k)sgn -3 0 2  ->  -1 0 1i
+show	show	print a value; answers `::`	show 1 2 3  ->  1 2 3
+signum	signum	-1, 0 or 1 by the sign, as ints; of a null -1	signum -3 0 2  ->  -1 0 1i
+sin	sin	sine, radians	sin 0 1  ->  0 0.841471
+sinh	sinh	hyperbolic sine	sinh 0 1  ->  0 1.175201
+sqrt	sqrt	square root	sqrt 4 9  ->  2 3f
+ss	ss	string search: the offsets where y occurs in x	"abcab" ss "ab"  ->  0 3
+ssr	ssr	string search and replace	ssr["abcab";"ab";"X"]  ->  "XcX"
+string	string	format a value as characters	string 1 2 3  ->  ,"1" / ,"2" / ,"3"
+sublist	sublist	the first (or a slice) of a list	2 sublist til 5  ->  0 1
+sum	sum	sum of the items, nulls skipped	sum 1 2 3 4  ->  10
+sums	sums	running sums	sums 1 2 3 4  ->  1 3 6 10
+sv	sv	join strings with a separator, or read digits in base x: `10 sv 1 2 3` is `123`. A null digit or base gives a null: `10 sv 1 0N 3` is `0N`	"," sv ("ab";"cd")  ->  "ab,cd"
+svar	svar	sample variance	svar 1 2 3 4  ->  1.666667
+system	system	run a system command (`system"P 3"`) or a shell command, whose output it answers	system "echo hi"  ->  "hi"
+tables	tables	the table names in a namespace	{lreft::([]a:1 2);tables `.}[]  ->  `s#,`lreft
+tan	tan	tangent, radians	tan 0 1  ->  0 1.557408
+tanh	tanh	hyperbolic tangent	tanh 0 1  ->  0 0.7615942
+til	til	the first x non-negative longs	til 5  ->  0 1 2 3 4
+trim	trim	drop the nulls at both ends, as `ltrim` and `rtrim` do	trim "  ab  "  ->  "ab"
+txf	txf	index a table keyed by name, by a list of values	txf[([a:1 2]b:3 4);1;`b]  ->  3
+type	type	the type number: negative for an atom, positive for a vector	type 1 2 3  ->  7h
+uj	uj	union join: the two tables, columns unioned	uj[([]a:1 2);([]a:enlist 3;b:enlist 4)]  ->  a b / --- / 1 / 2 / 3 4
+ujf	ujf	`uj` that fills: a null on the right keeps the left value, where a keyed `uj` takes the null	ujf[([k:1 2]v:10 20);([k:2 3]v:0N 30)]  ->  k| v / -| -- / 1| 10 / 2| 20 / 3| 30
+ungroup	ungroup	the inverse of xgroup: one row per nested item	ungroup ([]a:1 2;b:(1 2;3 4))  ->  a b / --- / 1 1 / 1 2 / 2 3 / 2 4
+union	union	the distinct items of x and y	1 2 3 union 3 4  ->  1 2 3 4
+update	update	q-SQL update: a table out	update a:a*2 from ([]a:1 2 3)  ->  a / - / 2 / 4 / 6
+upper	upper	upper case, of a string, symbols or a list of them	upper "abc"  ->  "ABC"
+upr	upr	`upper` in k	k)upr "abc"  ->  "ABC"
+upsert	upsert	insert rows, replacing those whose key matches	(`a xkey ([]a:1 2;b:3 4)) upsert (`a xkey ([]a:enlist 2;b:enlist 9))  ->  a| b / -| - / 1| 3 / 2| 9
+value	value	the values of a dict, or the value at a name, or a lambda's parts	value `a`b!1 2  ->  1 2
+var	var	population variance	var 1 2 3 4  ->  1.25
+view	view	the text of a view's definition	{value"vw::2+3";view`vw}[]  ->  "2+3"
+views	views	the names of the views	{value"vx::2+3";views`.}[]  ->  `s#,`vx
+vs	vs	split at a separator, or write a number in base x: `10 vs 123` is `1 2 3i`	"," vs "ab,cd"  ->  "ab" / "cd"
+wavg	wavg	weighted average	1 2 3 wavg 10 20 30  ->  23.33333
+where	where	the indices of the non-zero items, repeated by count	where 0 2 1  ->  1 1 2
+while	while	evaluate the body while the condition is non-zero	{x:0;while[x<3;x+:1];x}[]  ->  3
+within	within	1b where x lies inside the inclusive range y	1 5 9 within 2 6  ->  010b
+wj	wj	window join: aggregate the right table over a window per left row	wj[(1 2;3 4);`s`t;([]s:`a`a;t:2 4);(([]s:`a`a`a;t:1 2 3;p:10 20 30);(max;`p))]  ->  s t p / ------ / a 2 30 / a 4 30
+wj1	wj1	window join over only the rows inside each window: the row prevailing at a window's start is left out	wj1[(2 3;8 9);`s`t;([]s:`a`a;t:5 6);(([]s:`a`a`a;t:1 4 7;p:10 20 30);(min;`p))]  ->  s t p / ------ / a 5 20 / a 6 20
+wsum	wsum	weighted sum	1 2 3 wsum 10 20 30  ->  140f
+xasc	xasc	sort a table ascending by the named columns	`a xasc ([]a:3 1 2)  ->  a / - / 1 / 2 / 3
+xbar	xbar	round down to a multiple of x	5 xbar 3 7 12  ->  0 5 10
+xbarw	xbarw	`xbar` in k, for whole numbers	k)5 xbarw 3 7 12  ->  0 5 10
+xcol	xcol	rename the first columns of a table, or columns by name with a dict: `` (`a`c!`x`z) xcol t ``; a name that isn't there raises `'length`	`x`y xcol ([]a:1 2;b:3 4)  ->  x y / --- / 1 3 / 2 4
+xcols	xcols	reorder the columns of a table	`b`a xcols ([]a:1 2;b:3 4)  ->  b a / --- / 3 1 / 4 2
+xdesc	xdesc	sort a table descending by the named columns	`a xdesc ([]a:3 1 2)  ->  a / - / 3 / 2 / 1
+xexp	xexp	x to the power y	2 xexp 10  ->  1024f
+xgroup	xgroup	group a table's rows by the named columns and nest the others. The keys ascend and carry `` `s# ``. A name must be a symbol: `1 xgroup t` raises `'type`	`g xgroup ([]g:`y`x`y;a:1 2 3)  ->  g| a / -| --- / x| ,2 / y| 1 3
+xkey	xkey	make the named columns the key of a table. With the name of a table (`` `a xkey `t ``) that global or file is changed and its name answered. A column that isn't there raises its name, and nothing is changed	`a xkey ([]a:1 2;b:3 4)  ->  a| b / -| - / 1| 3 / 2| 4
+xlog	xlog	logarithm of y in base x	2 xlog 8  ->  3f
+xmm	xmm	matrix multiply in k	k)(1 2f;3 4f) xmm (1 0f;0 1f)  ->  1 2 / 3 4
+xprev	xprev	shift right by x, filling with nulls	2 xprev 1 2 3 4  ->  0N 0N 1 2
+xrank	xrank	split into x buckets by rank	2 xrank 1 2 3 4  ->  0 0 1 1
+.z.a	.z.a	the client's IP address as an int; at the console, this machine's	.z.a  ->  2130706433i
+.z.b	.z.b	the views and what each depends on, a dict	.z.b  ->  (`symbol$())!()
+.z.c	.z.c	the number of processors online	.z.c  ->  48i
+.z.d	.z.d	today's date: `.z.d` in UTC, `.z.D` in local time	.z.d  ->  2026.12.24
+.z.D	.z.D	today's date: `.z.d` in UTC, `.z.D` in local time	.z.D  ->  2026.12.24
+.z.t	.z.t	the time now: `.z.t` in UTC, `.z.T` in local time	.z.t  ->  05:03:43.150
+.z.T	.z.T	the time now: `.z.t` in UTC, `.z.T` in local time	.z.T  ->  05:03:43.150
+.z.n	.z.n	the timespan since midnight: `.z.n` in UTC, `.z.N` in local time	.z.n  ->  0D05:03:43.150946000
+.z.N	.z.N	the timespan since midnight: `.z.n` in UTC, `.z.N` in local time	.z.N  ->  0D05:03:43.150946000
+.z.p	.z.p	the timestamp now: `.z.p` in UTC, `.z.P` in local time	.z.p  ->  2026.12.24D05:03:43.150970000
+.z.P	.z.P	the timestamp now: `.z.p` in UTC, `.z.P` in local time	.z.P  ->  2026.12.24D05:03:43.150970000
+.z.z	.z.z	the datetime now: `.z.z` in UTC, `.z.Z` in local time	.z.z  ->  2026.12.24T05:03:43.151
+.z.Z	.z.Z	the datetime now: `.z.z` in UTC, `.z.Z` in local time	.z.Z  ->  2026.12.24T05:03:43.151
+.z.f	.z.f	the script that the process started with; `` ` `` at the console	.z.f  ->  `run.q
+.z.h	.z.h	the host's name	.z.h  ->  `myhost
+.z.i	.z.i	the process id	.z.i  ->  24630i
+.z.k	.z.k	the date on which this program was built, not today's	.z.k  ->  2026.12.20
+.z.K	.z.K	the version of the language as a float, which q libraries ask for. A session may set it, `.z.K:3.5`. A peer that asks for `.z.K` over a handle gets it	.z.K  ->  4f
+.z.L	.z.L	L's own major version as a float. Use it to ask whether a program runs on L: `` @[{0<.z.L};::;0b] ``. It can't be set: `.z.L:x` raises `'domain`, as for every one-letter `.z` name but `.z.K` and the hooks	.z.L  ->  1f
+.z.o	.z.o	the system and word size: `l64` is Linux, `m64` macOS	.z.o  ->  `l64
+.z.arch	.z.arch	the instructions that the program was built for: `avx512`, `avx2`, `arm` or `scalar`	.z.arch  ->  `avx512
+.z.u	.z.u	the user; while a client's message runs, that client's user	.z.u  ->  `me
+.z.w	.z.w	the handle that the current message came in on; 0 at the console	.z.w  ->  0i
+.z.W	.z.W	the open IPC handles, each with the bytes that wait to be sent	.z.W  ->  (`s#`int$())!`long$()
+.z.H	.z.H	the open IPC handles, ascending	.z.H  ->  `s#`int$()
+.z.x	.z.x	the words of the command line that no flag took	.z.x  ->  ()
+.z.r	.z.r	always `0b`	.z.r  ->  0b
+.z.X	.z.X	the whole command line, a list of strings	.z.X  ->  ("l";"a.q";"-q")
+.z.q	.z.q	`1b` if L was started with `-q`	.z.q  ->  1b
+.z.e	.z.e	an empty dict, since L has no TLS	.z.e  ->  ()!()
+.z.l	.z.l	an empty list	.z.l  ->  ()
+.z.nw	.z.nw	how many threads one operation may use	.z.nw  ->  24
+.z.fuse	.z.fuse	the rules of fusion: registers, switches and lists them	
+.z.ph	.z.ph	answers an HTTP GET; assign your own function to replace the page that a browser gets	
+.z.profile	.z.profile	old names of `.dbg.profile`, `.dbg.tick` and `.dbg.tock`; they will go away	
+.z.tick	.z.tick	old names of `.dbg.profile`, `.dbg.tick` and `.dbg.tock`; they will go away	
+.z.tock	.z.tock	old names of `.dbg.profile`, `.dbg.tick` and `.dbg.tock`; they will go away	
+.z.pi	.z.pi	with each line of the console, instead of running it	
+.z.pw	.z.pw	when a client logs in; only `1b` lets it in	
+.z.po	.z.po	after a client connected	
+.z.pg	.z.pg	with a client's synchronous message, instead of running it; the client gets its result	
+.z.ps	.z.ps	with a client's asynchronous message, instead of running it	
+.z.pc	.z.pc	after a connection closed	
+.z.vs	.z.vs	after a global was set	
+.z.ts	.z.ts	at each step of the timer `\t`	
+.z.exit	.z.exit	when the process ends	
+.Q.A	.Q.A	the upper-case letters	3#.Q.A  ->  "ABC"
+.Q.a	.Q.a	the lower-case letters	3#.Q.a  ->  "abc"
+.Q.n	.Q.n	the digits	.Q.n  ->  "0123456789"
+.Q.nA	.Q.nA	the digits, then the upper-case letters	12#.Q.nA  ->  "0123456789AB"
+.Q.an	.Q.an	the lower case, the upper case, `_`, then the digits	-12#.Q.an  ->  "Z_0123456789"
+.Q.b6	.Q.b6	the 64 characters of base 64	-4#.Q.b6  ->  "89+/"
+.Q.res	.Q.res	the 45 words that `.Q.id` avoids in column names	count .Q.res  ->  45
+.Q.t	.Q.t	the type characters, indexed by type number	.Q.t 7 9 11  ->  "jfs"
+.Q.ty	.Q.ty	the type character of a value, upper case for an atom	.Q.ty each (1;1 2)  ->  "Jj"
+.Q.twv	.Q.twv	the bytes of one item, by type number	.Q.twv 1 6 7  ->  1 4 8
+.Q.addmonths	.Q.addmonths	add months to a date; a day that the month lacks runs into the next one	.Q.addmonths[2024.01.31;1]  ->  2024.03.02
+.Q.f	.Q.f	a number as text with x decimals	.Q.f[2;3.14159]  ->  "3.14"
+.Q.fmt	.Q.fmt[width;decimals;x]	a number as text, on the right of a field; stars if it doesn't fit	.Q.fmt[8;2;3.14159]  ->  "    3.14"
+.Q.fixed	.Q.fixed	floats as text with p decimals, `(p;x)` with p an int (`-27!`)	.Q.fixed(2i;3.14159 2)  ->  "3.14" / "2.00"
+.Q.s	.Q.s	the text that the console prints for a value	.Q.s 1 2  ->  "1 2\n"
+.Q.s1	.Q.s1	the text of a value on one line, not cut (`-3!`)	.Q.s1 (1 2;"ab")  ->  "(1 2;\"ab\")"
+.Q.id	.Q.id	a name without the characters that a name can't have; of a table, its column names, where a repeated or reserved one gets a `1` too	.Q.id `$"a-b!c"  ->  `abc
+.Q.dd	.Q.dd	join a path and a name	.Q.dd[`:db;`t]  ->  `:db/t
+.Q.opt	.Q.opt	command-line words as a dict from `-name` to its words	.Q.opt ("-p";"5000";"-x";"a";"b")  ->  p| ,"5000" / x| "ab"
+.Q.def	.Q.def	what `.Q.opt` gives over a dict of defaults, each value cast to its default's type	.Q.def[`a`b!1 2;.Q.opt("-a";enlist"5")]  ->  a| 5 / b| 2
+.Q.btoa	.Q.btoa	a string, bytes or booleans as base 64 (`-32!`); anything else is `'type`	.Q.btoa"hello"  ->  "aGVsbG8="
+.Q.atob	.Q.atob	base 64 to its bytes (`-44!`); a text that is no base 64 is `'domain`	.Q.atob"aGVsbG8="  ->  0x68656c6c6f
+.Q.j10	.Q.j10	10 characters of base 64 as a long	.Q.j10"AAAAAAAAAB"  ->  1
+.Q.x10	.Q.x10	a long as 10 characters of base 64	.Q.x10 1  ->  "AAAAAAAAAB"
+.Q.j12	.Q.j12	12 digits and upper-case letters as a long	.Q.j12"00000000000Z"  ->  35
+.Q.x12	.Q.x12	a long as 12 digits and upper-case letters	.Q.x12 35  ->  "00000000000Z"
+.Q.csvq	.Q.csvq	quote a field for CSV, or `(delimiter;fields)` (`-14!`)	.Q.csvq"a,b"  ->  "\"a,b\""
+.Q.ser	.Q.ser	a value as the bytes that go over the wire (`-8!`)	.Q.ser 1b  ->  0x010000000a000000ff01
+.Q.deser	.Q.deser	the bytes of `.Q.ser` as a value again (`-9!`)	.Q.deser .Q.ser 1 2  ->  1 2
+.Q.fu	.Q.fu	apply f to the distinct items of x only	.Q.fu[{x*2};1 1 2]  ->  2 2 4
+.Q.fc	.Q.fc	apply f to shares of x in parallel and join the answers; f must map a share to its own part of the answer	.Q.fc[{x*2};1 2 3]  ->  2 4 6
+.Q.ft	.Q.ft	apply a function of a table to a keyed table and set the key again	.Q.ft[{update v:2*v from x};([k:1 2]v:3 4)]  ->  k| v / -| - / 1| 6 / 2| 8
+.Q.sx	.Q.sx	`.Q.ft` that also takes the name of a table and changes that table; the joins use it	{tq::([]a:1 2);.Q.sx[{x,x};`tq];count tq}[]  ->  4
+.Q.ff	.Q.ff	x with the columns of y that it lacks, as nulls	.Q.ff[([]a:1 2);([]b:1#0)]  ->  a b / --- / 1   / 2
+.Q.fl	.Q.fl	y with x's items where y has nulls; goes into dicts and tables	.Q.fl[([]a:1 2);([]a:0N 8)]  ->  a / - / 1 / 8
+.Q.qt	.Q.qt	`1b` for a table, keyed or not	.Q.qt ([]a:1 2)  ->  1b
+.Q.qp	.Q.qp	`1b` for a partitioned table, `0b` for a splayed one, `0` for anything else	.Q.qp ([]a:1 2)  ->  0
+.Q.v	.Q.v	the value of a name or a splayed path; anything else as it is	{vq::42;.Q.v`vq}[]  ->  42
+.Q.V	.Q.V	the columns of a table as a dict; of a partitioned table, those of its last partition, with all partitions as the first	.Q.V ([]a:1 2;b:3 4)  ->  a| 1 2 / b| 3 4
+.Q.nct	.Q.nct	the names, columns and types of a table by its name, or of all tables for `` ` ``	{nq::([]a:1 2);.Q.nct`nq}[]  ->  n  c t / ------ / nq a 7
+.Q.fk	.Q.fk	the table that a foreign key points at, or `` ` ``	{`kq set ([a:1 2]b:3 4);.Q.fk `kq$1 2}[]  ->  `kq
+.Q.nn	.Q.nn	the number of items that aren't null	.Q.nn 1 0N 3  ->  2
+.Q.mn	.Q.mn	by type number, the largest value of a type: what `min` of nothing answers	.Q.mn 6 7  ->  0Wi / 0W
+.Q.mx	.Q.mx	by type number, the smallest value of a type: what `max` of nothing answers	.Q.mx 6 7  ->  -0Wi / -0W
+.Q.trp	.Q.trp[f;x;h]	apply f to x; an error calls h with its text and the trace, a list of frames, innermost first, each `(function;word;names;values)`	.Q.trp[{x+`a};1;{[e;t]e,": ",string count t}]  ->  "type: 1"
+.Q.sbt	.Q.sbt	a trace as text, one frame a line: its number, function, file, line and column, and source	.Q.sbt ()  ->  ""
+.Q.bt	.Q.bt	print the stack at the place where it is called, as `.Q.sbt` does	
+.Q.gc	.Q.gc	give the large free blocks back to the system; answers their bytes	.Q.gc[]  ->  0
+.Q.w	.Q.w	memory in use as a dict: used, heap, peak, wmax (the limit of `-w`), mmap, mphy (the machine's), syms and symw (the symbols and their bytes)	key .Q.w[]  ->  `used`heap`peak`wmax`mmap`mphy`syms`symw
+.Q.rc	.Q.rc	the reference count of a value (`-16!`)	.Q.rc 1  ->  0i
+.Q.zip	.Q.zip	compress a value in memory; one that is compressed comes back as it is (`-18!`)	1 2 3~.Q.zip 1 2 3  ->  1b
+.Q.comp	.Q.comp	of a value, or of a global by its name: is it compressed, its bytes as stored, its bytes uncompressed (`-17!`)	{cq::10+til 100000;.Q.comp`cq}[]  ->  1b / 32 / 800000
+.Q.codec	.Q.codec	how a value, or a global by its name, is compressed: -2 not at all; 100 a constant or evenly spaced numbers, 101 one frame, 103 blocks; 110 and 111 masks; 120 to 122 keys (`-55!`)	.Q.codec til 100  ->  100i
+.Q.zstat	.Q.zstat	the compression facts of a file that another program compressed, as a dict; of L's own compressed vector its size, raw bytes and `algorithm` 100; an empty dict for any other file (`-21!`)	count .Q.zstat`:/etc/hosts  ->  0
+.Q.replay	.Q.replay	replay a log, `` `:log ``, or its first n messages, ``(n;`:log)`` (`-11!`). It runs the messages and, in releases after 20261220, loads no file of a database	
+.Q.replayf	.Q.replayf	``.Q.replayf`:log``: replay a log up to the first message that can't be read to its end, without an error: `(messages run;([]at;len))`, where the unread part begins and how long it is. A message that can be read but not decoded is an error	
+.Q.defer	.Q.defer	defer the reply to this request with `(::)`; send it later with `(h;0b;value)`, or an error with `(h;1b;text)` (`-30!`)	
+.Q.bcast	.Q.bcast	`.Q.bcast(handles;msg)` sends a message to every handle, asynchronously. If one isn't an open IPC handle it raises `'domain` and sends nothing (`-25!`)	
+.Q.hinfo	.Q.hinfo	the facts of an open IPC handle, a dict; of a list of handles, a table	
+.Q.host	.Q.host	an IP address, an int, to a host's name (`-12!`)	.Q.host 2130706433i  ->  `localhost
+.Q.addr	.Q.addr	a host's name to its IP address (`-13!`)	.Q.addr`localhost  ->  2130706433i
+.Q.hg	.Q.hg	an HTTP GET, `.Q.hg url` with a string or a `` `:http://.. `` symbol; answers the reply's body. No TLS: an `https` url raises `'https`. No chunked replies and no `user:pass@` in the url (more in the manual)	
+.Q.hp	.Q.hp	an HTTP POST, `.Q.hp[url;type;body]`; answers the reply's body, with the limits of `.Q.hg`	
+.Q.en	.Q.en[dir;t]	add the new symbols of t to the file `sym` in dir. The columns stay symbols	
+.Q.ens	.Q.ens[dir;t;name]	`.Q.en` with a file of another name	
+.Q.par	.Q.par[dir;part;t]	the path of one partition of a table	.Q.par[`:db;2024.01.01;`t]  ->  `:db/2024.01.01/t
+.Q.dpft	.Q.dpft[dir;part;field;name]	save a table as a partition, sorted by a field, with `` `p# `` on it	
+.Q.dpfts	.Q.dpfts	`.Q.dpft` with the name of a sym file at the end, which isn't used: L's symbol columns hold their own names	
+.Q.dpt	.Q.dpt[dir;part;name]	save a table as a partition as it is	
+.Q.hdpf	.Q.hdpf[h;dir;part;field]	save every table with `.Q.dpft`, empty them, and tell the process on handle h to load the database again	
+.Q.dsftg	.Q.dsftg[(dir;part;table);(file;offset;length);names;(types;widths);g]	load a file of records of fixed width into a partition, in pieces	
+.Q.M	.Q.M	the most records that `.Q.dsftg` loads; `0W` is all	.Q.M  ->  0W
+.Q.fs	.Q.fs[f;file]	give a text file to f in pieces, each a list of lines	
+.Q.fsn	.Q.fsn[f;file;n]	`.Q.fs` with the size of a piece in bytes; `.Q.fs` itself takes 131000	
+.Q.xs	.Q.xs[d;names;t]	sort a table by columns, descending if d is `1b`; a table on disk, `` `:dir/t ``, is sorted in place. `xasc` and `xdesc` use it	.Q.xs[1b;1#`a;([]a:1 2)]  ->  a / - / 2 / 1
+.Q.chk	.Q.chk	write an empty table wherever a partition of a database lacks one	
+.Q.pt	.Q.pt	the names of the partitioned tables; `()` before a database is loaded	count .Q.pt  ->  0
+.Q.cn	.Q.cn	the number of rows of a partitioned table, for each partition	
+.Q.pcnt	.Q.pcnt	the number of rows of a partitioned table	
+.Q.ind	.Q.ind[t;i]	rows of a partitioned table by their number over all partitions	
+.Q.view	.Q.view	`.Q.view dates`: show only these partitions; `.Q.view[]` shows all again	
+.Q.bv	.Q.bv	read a table that some partitions lack as an empty one there	
+.Q.rewrite	.Q.rewrite	switched off in this release: it raises `'switched off in this release: it can lose data; see the release notes` and touches no file	
+.Q.fdo	.Q.fdo	`` .Q.fdo`pq ``: load a plugin now, instead of at its first use. Its q file is looked for beside its library (`L_PQ_LIB`, `L_CH_LIB`), one folder up, and in `$LHOME/<arch>` (more in the manual)	
+.Q.fdi	.Q.fdi	the plugins for foreign tables, by the word that begins their handles, `` `:<word>:<rest> ``	key .Q.fdi  ->  `pq`ch
+.Q.fdm	.Q.fdm	by a file's first four bytes, a function that `get` calls for such a file: it answers the value, or `(::)` to leave the file to L	key .Q.fdm  ->  ,`PAR1
+.Q.k	.Q.k	the version of the library that defines `.q`, `.Q`, `.h` and `.j`	
+.Q.hk	.Q.hk	what `-N!` calls for those that are written in q: `-21!` `-25!` `-29!` `-32!` `-38!` `-44!`; any other N raises `'type`	
+.Q.hq	.Q.hq	the request that `.Q.hg` and `.Q.hp` build: `.Q.hq[method;url;type;body]`	
+.Q.S	.Q.S	the lines that the console prints: `.Q.S[(rows;columns);start;x]`	
+.Q.s2	.Q.s2	the lines of a value before `.Q.S` cuts them to the console	
+.Q.sw	.Q.sw	the first items of a long list, half as many as the HTTP display is wide: more never show	
+.Q.tab	.Q.tab	pad rows of strings to one width a column and join them with blanks	
+.Q.t0	.Q.t0	put a blank line and a rule before lines that are fewer than n: the key beside a value with a heading	
+.Q.tx	.Q.tx	the type of a column as a number, negative for a list of vectors	
+.Q.tt	.Q.tt	the types of a table's columns, by `.Q.tx`	
+.Q.Vh	.Q.Vh	`.Q.V` by heads: a column of a table on disk may come back as its first rows only, with the right type and attribute; `meta`, `fkeys` and `.Q.tt` read it	
+.Q.Cf	.Q.Cf	make an empty file for a nested column	
+.Q.sp	.Q.sp	`':`, or `'` under a negative `-s`: how the partitions are gone through	
+.Q.gb	.Q.gb	the search behind `aj` and `bin` of tables: the matching row for each row asked for	
+.Q.wsb	.Q.wsb	`[c;y]`: the bounds of `where c in y` on an ascending column, `(c binr y;1+c bin y)` for the distinct members of y, ascending	
+.Q.ajf0	.Q.ajf0	`[f;g;keys;left;right]`: the as-of join behind `aj`, `aj0`, `ajf` and `ajf0`; f=1 fills, g=0 takes the right table's join column	
+.Q.ww	.Q.ww	the window join behind `wj` and `wj1`	
+.Q.uj	.Q.uj	the union join behind `uj` and `ujf`; its first argument is `lj` or `ljf`	
+.Q.ucb	.Q.ucb	`[t;w;b;a;f]`: `update` and `delete` on a table	
+.Q.ucv	.Q.ucv	`[x;i;y;r;h]`: the columns that an `update` writes into one half of a keyed table	
+.Q.l	.Q.l	load the directory of a database: what `\l dir` calls	
+.Q.L	.Q.L	read `par.txt` and the partitions' names and set `.Q.PV`, `.Q.PD` and `.Q.pf`	
+.Q.pk	.Q.pk	the kind of a partition's name by its length: 0 a date, 1 a month, 2 a year, 3 another number	
+.Q.px	.Q.px	a partition's name, a string, as a date, a month or a long	
+.Q.po	.Q.po	`1b` if a symbol can name a partition: not `` ` ``, `` `html `` or `` `par.txt ``, not like `"*$"`, `".*"` or `"*/*"`, and a name that begins with a digit only if it reads as a date, month or number and prints the same (more in the manual)	
+.Q.pw	.Q.pw	`1b` for a directory without a `.d` that has a subdirectory with one: a partition named by a symbol	
+.Q.pp	.Q.pp	the pairs of directory and value of the partitions in a list	
+.Q.d0	.Q.d0	the directory of the last partition	
+.Q.p0	.Q.p0	read columns of one partition: `.Q.p1` before `.Q.bv` ran	
+.Q.p1	.Q.p1	read columns of one partition for a query; after `.Q.bv` an empty table where the partition lacks it	
+.Q.p2	.Q.p2	run a query on one partition	
+.Q.p	.Q.p	run a query on each of some partitions	
+.Q.ps	.Q.ps	where a query over a partitioned table begins	
+.Q.cx	.Q.cx	the row counts of the partitions, read when first asked for and kept	
+.Q.fp	.Q.fp	put the partition's column before the rows of one partition	
+.Q.foo	.Q.foo	run the queries of the partitions and join their results	
+.Q.a0	.Q.a0	the aggregates that a partition can answer as they are	
+.Q.a1	.Q.a1	the aggregates that are rewritten first: `avg wavg var dev cov cor svar sdev scov`	
+.Q.a2	.Q.a2	the rules that rewrite the aggregates of `.Q.a1`	
+.Q.as	.Q.as	the state of an `avg` in one partition: the exact sum in three words, and the number of items that aren't null	
+.Q.aw	.Q.aw	one word of `.Q.as`	
+.Q.afn	.Q.afn	the average from the added states	
+.Q.nf	.Q.nf	`[x;y]`: x as floats, zero where y is null: the weights of a `wavg`	
+.Q.qb	.Q.qb	`1b` for a leaf of a parse tree: a name, an atom or a quoted constant	
+.Q.qd	.Q.qd	`1b` for `count distinct` of something	
+.Q.xy	.Q.xy	the name of an expression's column in a partition's result: its place, as a symbol	
+.Q.IN	.Q.IN	`1b` if x is a function and y holds it	
+.Q.qk	.Q.qk	`1b` for the first rows of a sorted column, such as `5 sublist desc px`	
+.Q.qs	.Q.qs	the functions `sublist`, `desc` and `asc`, by which `.Q.qk` knows the first rows of a sorted column	
+.Q.qa	.Q.qa	`1b` if an expression holds an aggregate or the first rows of a sorted column	
+.Q.qn	.Q.qn	`1b` if an expression holds an aggregate, also inside the first rows of a sorted column	
+.Q.qe	.Q.qe	whether a clause has the form that `.Q.ps` takes: a dict, or nothing	
+.Q.pun	.Q.pun	whether an expression works row by row, so that the partitions' rows can be joined	
+.Q.pml	.Q.pml	whether an argument of `cov`, `cor` or `scov` works row by row, so that the partitions' rows can be joined	
+.Q.pfa	.Q.pfa	`[c;x]`: whether every column in an expression stands under an aggregate	
+.Q.rw	.Q.rw	the operators that work row by row	
+.Q.nc	.Q.nc	whether a query has to run in memory over all partitions at once	
+.Q.N3	.Q.N3	the queries that `.Q.nc` found not to need that	
+.Q.x1	.Q.x1	rewrite aggregates: what each partition computes	
+.Q.x0	.Q.x0	rewrite aggregates: into those that can be added up	
+.Q.x2	.Q.x2	rewrite aggregates: what is computed from the partitions' results	
+.Q.ua	.Q.ua	`[x;q;t]`: `.Q.x1`, `.Q.x0` and `.Q.x2` for the distinct aggregates of a query	
+.Q.c24	.Q.c24	the total of a column of 4-byte items, added as 8 bytes, as its own type again; a total that is too large for a temporal type is its infinity	
+.Q.w4	.Q.w4	by type, how `sum` and `avg` over partitions widen a column of 4-byte items: a real to float, an int or a temporal type to long	
+.Q.zf	.Q.zf	the states of the partitions as columns, empty if no partition had a row	
+.Q.mh	.Q.mh	the aggregate that joins the partitions' results: `sum` for a count or a sum, else the aggregate itself	
+.Q.ms	.Q.ms	the state of a `var`, `dev`, `cov` or `cor` as columns, one for each word	
+.Q.mph	.Q.mph	how much data a query needs before the partitions' groups are merged in one pass; 0 always does	
+.Q.pgf	.Q.pgf	a grouped sum or count over the partitions in one pass	
+.Q.pmg	.Q.pmg	a grouped query over the partitions whose groups are merged at the end	
+.Q.pfk	.Q.pfk	the number by which `.Q.pmg` knows an aggregate	
+.Q.fo	.Q.fo	the aggregates that `.Q.pmg` can merge: `sum min max first last`	
+.Q.mo	.Q.mo	the functions that can be applied after the merge of `.Q.pmg`	
+.Q.pl	.Q.pl	`1b` if an expression is one of `.Q.fo`, or `raze`, of one column	
+.Q.pm	.Q.pm	whether an expression can be answered after the merge of `.Q.pmg`	
+.Q.ev	.Q.ev	answer an expression that `.Q.pm` allows from the merged columns	
+.Q.sf	.Q.sf	`1b` if every column of a table is a simple list	
+.Q.no	.Q.no	an expression with every column replaced by an empty one: the answer when no partition has a row	
+.Q.hpv	.Q.hpv	`[h;v;x]`: `1b` if the name x is the partition's column h or a part of it, such as `date.month`	
+.Q.ql	.Q.ql	the names in a parse tree	
+.Q.rn	.Q.rn	the names that a parse tree may read as columns, `d` for `d.month` too	
+.Q.cr	.Q.cr	`[c;x]`: those of the columns c that a parse tree may read	
+.Q.lw	.Q.lw	rewrite a grouped query that follows a link between tables	
+.Q.iz	.Q.iz	rename the row number `i` in a parse tree, for `.Q.lw`	
+.j.j	.j.j	a value as JSON. A null is `null`, `0w` is `inf`, and the infinity of an integer type is its largest number	.j.j `a`b!(1 0N;"xy")  ->  "{\"a\":[1,null],\"b\":\"xy\"}"
+.j.k	.j.k	JSON as a value (also `-29!`): numbers become floats, keys symbols	.j.k "{\"a\":[1,2]}"  ->  a| 1 2
+.j.kf	.j.kf	`.j.k` with your own function for the keys	.j.kf[upper;"{\"a\":1}"]  ->  ,"A"| 1
+.h.val	.h.val	runs the text of each request: `value`, unless you assign another function to refuse or restrict requests	.h.val "1+1"  ->  2
+.h.ev	.h.ev	`.h.val` with errors caught: the value, or `` (`err;text) ``. Every request goes through it if you replace it	.h.ev "1+`a"  ->  `err / "type"
+.h.iserr	.h.iserr	`1b` for an error that `.h.ev` caught. Your own is used only beside your own `.h.ev`	.h.iserr (`err;"type")  ->  1b
+.h.ex	.h.ex	the expression in a request's path, decoded	.h.ex "x.csv?1%2b1"  ->  "1+1"
+.h.ext	.h.ext	the extension in a request's path	.h.ext "x.csv?1"  ->  `csv
+.h.rsp	.h.rsp	a response: `[status;ext;body]`	count .h.rsp["200 OK";`txt;"x"]  ->  84
+.h.hn	.h.hn	the same as `.h.rsp`	.h.hn["200 OK";`txt;"x"]~.h.rsp["200 OK";`txt;"x"]  ->  1b
+.h.hy	.h.hy	a response with status 200: `[ext;body]`	.h.hy[`txt;"x"]~.h.rsp["200 OK";`txt;"x"]  ->  1b
+.h.he	.h.he	a response with status 400 and an error's text	17#.h.he "bad"  ->  "HTTP/1.1 400 Bad "
+.h.hp	.h.hp	a page that shows lines of text	.h.hp[("a";"b")]~.h.hy[`htm;.h.html .h.pre ("a";"b")]  ->  1b
+.h.ok	.h.ok	a response with status 200 and HTML	.h.ok["x"]~.h.hy[`htm;"x"]  ->  1b
+.h.nf	.h.nf	the response with status 404	22#.h.nf  ->  "HTTP/1.1 404 Not Found"
+.h.ty	.h.ty	the MIME type of an extension; others are sent as `application/octet-stream`	.h.ty`csv  ->  "text/csv"
+.h.tx	.h.tx	the writers that `save` picks by extension	key .h.tx  ->  `raw`csv`txt`tsv`json`xml`xls
+.h.xt	.h.xt	the reader of `load`, `[ext;lines]`; it knows `json`	.h.xt[`json;enlist"[1,2]"]  ->  1 2
+.h.cd	.h.cd	a table as CSV lines	.h.cd ([]a:1 2;b:3 4)  ->  "a,b" / "1,3" / "2,4"
+.h.td	.h.td	a table as lines with tabs	.h.td ([]a:1 2;b:3 4)  ->  "a\tb" / "1\t3" / "2\t4"
+.h.xd	.h.xd	a table as XML lines	.h.xd ([]a:1 2)  ->  "<R>" / "<r><a>1</a></r>" / "<r><a>2</a></r>" / "</R>"
+.h.ed	.h.ed	a table as a spreadsheet of one sheet, SpreadsheetML in two lines	count .h.ed ([]a:1 2)  ->  2
+.h.edsn	.h.edsn	a dict of tables as a spreadsheet with a sheet for each, SpreadsheetML in two lines	count .h.edsn `p`q!(([]a:1 2);([]b:1 2))  ->  2
+.h.eb	.h.eb	pieces of a spreadsheet: `.h.eb` the workbook, `.h.es` a sheet, `.h.ec` a cell	.h.ec 1  ->  "<Cell><Data ss:Type=\"Number\">1</Data></Cell>"
+.h.es	.h.es	pieces of a spreadsheet: `.h.eb` the workbook, `.h.es` a sheet, `.h.ec` a cell	.h.ec 1  ->  "<Cell><Data ss:Type=\"Number\">1</Data></Cell>"
+.h.ec	.h.ec	pieces of a spreadsheet: `.h.eb` the workbook, `.h.es` a sheet, `.h.ec` a cell	.h.ec 1  ->  "<Cell><Data ss:Type=\"Number\">1</Data></Cell>"
+.h.iso8601	.h.iso8601	a time as a spreadsheet file writes it	.h.iso8601 2024.01.01D00  ->  "2024-01-01T00:00:00.000000000"
+.h.tbl	.h.tbl	any value as a table	.h.tbl 1 2  ->  x / - / 1 / 2
+.h.esc	.h.esc	escape `& < > "` for HTML	.h.esc "a<b"  ->  "a&lt;b"
+.h.xs	.h.xs	escape `& < >` for XML	.h.xs "a<b"  ->  "a&lt;b"
+.h.hu	.h.hu	encode a text for a URL: all but letters, digits and ``_-.!$'()*+,``	.h.hu "a b"  ->  "a%20b"
+.h.uh	.h.uh	decode a text that `.h.hu` encoded	.h.uh "a%20b"  ->  "a b"
+.h.hug	.h.hug	`[keep;text]`: encode all but the characters in keep	.h.hug["ab";"abc"]  ->  "ab%63"
+.h.htc	.h.htc	`[tag;text]`: an element. `.h.tg` is the same with a string as the tag	.h.htc[`b;"x"]  ->  "<b>x</b>"
+.h.hta	.h.hta	`[tag;dict]`: an opening tag with attributes, escaped. `.h.at` writes the attributes alone	.h.hta[`a;(1#`href)!enlist"x"]  ->  "<a href=\"x\">"
+.h.htac	.h.htac	`[tag;dict;text]`: an element with attributes. `.h.ta` takes a string as the tag	.h.htac[`a;(1#`href)!enlist"x";"y"]  ->  "<a href=\"x\">y</a>"
+.h.cls	.h.cls	the attribute `class` as a dict for `.h.hta`	.h.cls "a"  ->  class| a
+.h.pre	.h.pre	lines as a `pre` element	.h.pre ("a";"b")  ->  "<pre>a\nb\n</pre>"
+.h.html	.h.html	a text as a whole page	.h.html "x"  ->  "<html><body>x</body></html>"
+.h.k2h	.h.k2h	a value as the console prints it, as a `pre` element	.h.k2h 1 2  ->  "<pre>1 2</pre>"
+.dbg.tick	.dbg.tick	start a timer by its name	.dbg.tick`n  ->  1b
+.dbg.tock	.dbg.tock	stop the timer that `.dbg.tick` started	{.dbg.tick`n;.dbg.tock`n}[]  ->  1b
+.dbg.profile	.dbg.profile	the table of the timers, in microseconds; `.dbg.profile 0` answers it and clears them	cols .dbg.profile[]  ->  `name`total`calls`tmax`tmin`tavg`tdev`tmed`p90`p95`p99
+.dbg.probe	.dbg.probe	fire the probe `mark` for a tracer and answer the second argument	.dbg.probe[`n;42]  ->  42
+.dbg.break	.dbg.break	set a breakpoint and answer its number. The place is a function, `"file.q:12"`, or a dict with `` `at`` and any of `` `if`` (a condition), `` `hit`` (stop from this hit on) and `` `log`` (print this text, don't stop)	{bq::{x+1};.dbg.break`bq}[]  ->  1
+.dbg.log	.dbg.log[place;text]	a breakpoint that prints the text, each `{..}` in it replaced by its value, and doesn't stop; answers its number	{bq::{x+1};.dbg.log[`bq;"x is {x}"]}[]  ->  1
+.dbg.info	.dbg.info	`` .dbg.info`break ``, `` .dbg.info`watch `` or `` .dbg.info`display ``: what is set, as a table. A watch on a local isn't in it	{wq::1;.dbg.watch`wq;.dbg.info`watch}[]  ->  name / ---- / wq
+.dbg.disable	.dbg.disable	switch a breakpoint off by its number, or all with `::`	{bq::{x+1};.dbg.break`bq;.dbg.disable 1;exec first en from .dbg.info`break}[]  ->  0b
+.dbg.enable	.dbg.enable	switch a breakpoint on again by its number, or all with `::`	{bq::{x+1};.dbg.break`bq;.dbg.disable 1;.dbg.enable 1;exec first en from .dbg.info`break}[]  ->  1b
+.dbg.delete	.dbg.delete	remove a breakpoint by its number, or all with `::`	{bq::{x+1};.dbg.break`bq;.dbg.delete 1;count .dbg.info`break}[]  ->  0
+.dbg.watch	.dbg.watch	stop when a name is set: `name` for a global, `(frame;name)` for a local; `::` ends all	{wq::1;.dbg.watch`wq;count .dbg.info`watch}[]  ->  1
+.dbg.wait	.dbg.wait[]	hold the program here until someone at the console or in an editor goes on. Without a debug port it does nothing where there is no terminal, or with `-q` on one	.dbg.wait[]
+.dbg.listen	.dbg.listen	open the debug port from a program: a port, for this machine only, or `"address:port"`; answers the port. Whoever reaches it can run any code	.dbg.listen 4711  ->  4711i
+.dbg.hook	.dbg.hook	L's own stop. A host that embeds L sets `.z.dbg:.dbg.hook` and `\e 1` to stop at errors	
+.dbg.status	.dbg.status[]	a dict: `\e`, how many stops are open, the frame that is selected, why L stopped, the script files, and the number of breakpoints	key .dbg.status[]  ->  `e`depth`frame`reason`files`bps
+.dbg.stack	.dbg.stack[]	at a stop, the calls as a table, the innermost first	exec name from .dbg.stack[]  ->  `cost`day`script
+.dbg.locals	.dbg.locals[n]	at a stop, the parameters and variables of call n; 0 is the innermost. `()` is one that has no value yet	.dbg.locals[0]`n  ->  50
+.dbg.eval	.dbg.eval[n;text]	at a stop, run L in call n	.dbg.eval[1;"count t"]  ->  2
+.dbg.display	.dbg.display[text]	show an expression at each stop from now on; answers its number	.dbg.display "px*n"  ->  1
+.dbg.next	.dbg.next[]	at a stop, run this statement, with what it calls	
+.dbg.step	.dbg.step[]	at a stop, go into the function that this statement calls	
+.dbg.finish	.dbg.finish[]	at a stop, run until this function returns	
+.dbg.continue	.dbg.continue[]	at a stop, run to the next one	
+.dbg.save	.dbg.save[path]	at a stop, keep it in a file; answers the file's name	.dbg.save "stop"  ->  `:stop
+.dbg.open	.dbg.open[path]	look at a stop that was saved, in any L: `.dbg.stack` and `.dbg.locals` then answer from it. `.dbg.open[::]` goes back	count .dbg.open "stop"  ->  3
+.dbg.snap	.dbg.snap[]	the state of L as a dict: its version and build, memory, threads, the last error with its calls, and the globals with their sizes	key .dbg.snap[]  ->  `ver`date`os`exe`bid`w`threads`trace`globals
+.dbg.core	.dbg.core[dir]	write that state into a file, and beside it an image of the memory if the system allows one; L runs on. Answers the files' names. They hold your data	
+.dbg.leak	.dbg.leak[f;n]	run `f[]` n times, then print and answer by how much the memory grew. `unreachedBytes` is what nothing can reach any more, `globalBytes` has the globals that grew	.dbg.leak[{til 10};5]`unreachedBytes  ->  0
+.ffi.sizeof	.ffi.sizeof	the bytes of a C type by its letter, for functions bound with `2:`	.ffi.sizeof"ijf"  ->  4 8 8
+.pq.read	.pq.read f	A lazy table: a column is read when a query first needs it	
+.pq.rg	.pq.rg[f;cols;from;to]	The columns `cols`, or `()` for all, of the row groups from `from` up to, but not with, `to`, as a table in memory	
+.pq.meta	.pq.meta f	A dictionary: names, types, rows and sizes, from the footers	
+.pq.write	.pq.write[t;(file;options)]	Writes a table and returns `file`	
+.pq.stream	.pq.stream[file;folder]	Writes a file as a splayed table, one group at a time. Returns the number of rows	
+.pq.has	.pq.has[]	A dictionary: for each of the five functions of the library, whether it is there	
+.pq.clear	.pq.clear[]	Drops the columns that lazy tables have kept in memory	
+.pq.budget	.pq.budget	A number that you set: the most bytes that a query on a lazy table may hold. 0 at the start, for an eighth of the memory	
+.pq.lib	.pq.lib[]	The path of the library that is in use, without its `.so`	
+.pq.reg	.pq.reg f	Reads the footers of `f`, unless L has them and the files are unchanged. Returns the key of this source, a symbol that begins with `:pq:`	
+.pq.src	.pq.src t	The key of the lazy table `t`	
+.pq.unreg	.pq.unreg key	Forgets a source: its footers and its columns in memory	
+.pq.st	.pq.st	Counters of the work on lazy tables: `rg_read` and `rg_pruned` in row groups, `bytes_read`, `cols_dec` for columns decoded	
+.pq.st0	.pq.st0[]	Sets the counters to 0	
+.pq.stat	.pq.stat[]	A dictionary: the sources, the columns in memory and their bytes, the budget and the counters	
+.pq.raw.read	.pq.raw.read	The library's own functions	
+.ch.read	.ch.read(f;options)	A lazy table: a column is read when a query first needs it. The one option is `strings`: the text columns to read as lists of characters, or `1b` for all	
+.ch.write	.ch.write[t;(file;options)]	Writes a table and returns `file`	
+.ch.stream	.ch.stream[file;folder]	Writes one file or `MergeTree` table as a splayed table. Returns the number of rows	
+.ch.meta	.ch.meta f	A dictionary: names, types, rows and sizes, from the headers	
+.ch.rg	.ch.rg[f;cols;from;to]	The columns `cols`, or `()` for all, of the blocks from `from` up to, but not with, `to`, as a table in memory. `from` and `to` can be lists, for several ranges	
+.ch.has	.ch.has[]	A dictionary: for each of the five functions of the library, whether it is there	
+.ch.reg	.ch.reg f	The handle of a source, which it makes known if it is new. `get` of a handle is the lazy table	
+.ch.unreg	.ch.unreg h	Forgets a source and the columns kept for it. Returns nothing	
+.ch.src	.ch.src t	The handle of a lazy table	
+.ch.lib	.ch.lib[]	The path of the library in use, without its `.so`	
+.ch.clear	.ch.clear[]	Drops the columns that lazy tables have kept in memory, unpacked files, and what is known of a table's parts. Returns nothing	
+.ch.stat	.ch.stat[]	A dictionary: known sources, columns kept, their bytes, the budget and the counters	
+.ch.st	.ch.st	Counters: blocks read, blocks that a filter could skip, bytes read and columns decoded. `st0` sets them to zero	
+.ch.st0	.ch.st0[]	Counters: blocks read, blocks that a filter could skip, bytes read and columns decoded. `st0` sets them to zero	
+.ch.budget	.ch.budget	A number that you set: the most bytes that a query on a lazy table may hold. 0 at the start, for an eighth of the memory	
+.ch.raw.read	.ch.raw.read	The library's own functions	
+.sql.q	.sql.q[d;text]	Runs a statement: the short name of `.sql.query`	
+.sql.queryTables	.sql.queryTables[d;tables;text]	Runs a statement over `tables`: a dictionary of names and tables, or one table, which SQL then sees as `t`, `tbl` and `data`. An `INSERT` into one of them returns the new table	
+.sql.explain	.sql.explain[d;text]	The plan of a statement, which doesn't run	
+.sql.parse	.sql.parse[d;text]	The statement as the dialect reads it. It looks up no table.	
+.sql.tables	.sql.tables[]	A table of the tables and views that SQL sees	
+.sql.meta	.sql.meta`name	A table of the columns of one table, with their SQL types	
+.sql.last	.sql.last[]	A dictionary about the last statement: status, rows and times in microseconds	
+.sql.stat	.sql.stat[]	A dictionary of totals since the start or the last reset	
+.sql.profile	.sql.profile[f]	Runs `f[]` with the trace on. Returns a dictionary: `result`, `profile` and `last`	
+.sql.query	.sql.query[d;text]	Runs a statement. A query returns a table. `INSERT` and `CREATE TABLE` return the name of the table as a symbol, `CREATE VIEW` and `DROP` a small table of names.	
+.sql.explainTables	.sql.explainTables[d;tables;text]	The plan over `tables`	
+.sql.reset	.sql.reset[]	Sets the totals of `.sql.stat[]` to 0, empties the history and drops the views	
+.sql.trace	.sql.trace	A boolean that you set: `1b` keeps a history, and shows each statement in `.dbg.profile[]` and to L's probe `mark`. `0b` at the start. The plugin's own probes don't need it	
+.sql.histMax	.sql.histMax	A number that you set: how many statements the history keeps, 256 at the start	
+.sql.history	.sql.history	A table with a row for each statement while the trace is on: time, dialect, rows, microseconds, status and text	
+.p.eval	.p.eval["expr";mode]	An expression's value in L, or a function if it is callable. Mode `<` converts what the function returns, `>` keeps it in Python.	
+.p.qeval	.p.qeval "expr"	The value, always converted to L.	
+.p.get	.p.get`name	A global of `__main__`, as `.p.eval`.	
+.p.set	.p.set[`name;value]	Sets a global of `__main__`. An L function becomes a callable.	
+.p.import	.p.import[`module;`name]	Imports a module, or binds one name of it.	
+.p.pyeval	.p.pyeval "expr"	The value as an object.	
+.p.pyget	.p.pyget`name	A global of `__main__`, as an object.	
+.p.pyimport	.p.pyimport`module	The module as an object.	
+.p.q2py	.p.q2py value	An L value as an object.	
+.p.py2q	.p.py2q object	An object as an L value.	
+.p.qcallable	.p.qcallable object	A callable object as an L function that converts its results.	
+.p.pycallable	.p.pycallable object	A callable object as an L function whose results stay objects.	
+.p.getattr	.p.getattr[object;`name]	An attribute as an object.	
+.p.setattr	.p.setattr[object;`name;value]	Sets an attribute.	
+.p.call	.p.call[fn;args;kwargs]	Calls an object with a list and a dictionary of arguments. Returns an object.	
+.p.repr	.p.repr object	Python's `repr` as text.	
+.p.e	.p.e "code"	Runs statements in `__main__`. `p)code` is the same. Returns nothing.	
+.p.into	.p.into[fn;x;...]	A new vector like `x`, which `fn(x,...,out)` has filled.	
+.p.pykw	.p.pykw[`name;value]	One keyword argument of a call.	
+.p.pyarglist	.p.pyarglist list	Many positional arguments, as Python's `*args`.	
+.p.pykwargs	.p.pykwargs dict	Many keyword arguments, as Python's `**kwargs`.	

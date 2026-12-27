@@ -1,0 +1,10 @@
+#!/bin/sh
+# Stands in for the command NAME, and stops install.sh (PIDF) at its step AT,
+# WHEN is before or after the step. The steps of all commands count in CNT.
+
+n=$(($(cat "$CNT") + 1)); echo $n > "$CNT"                                      # the number of this step
+if [ "$n$WHEN" = "${AT}before" ]; then                                          # the step isn't done
+  kill -9 "$(cat "$PIDF")"; exit 1; fi                                          # like a power cut
+PATH=/usr/bin:/bin; NAME "$@"; r=$?                                             # the real command
+[ "$n$WHEN" != "${AT}after" ] || kill -9 "$(cat "$PIDF")"                       # the step is done, the next isn't
+exit $r                                                                         # as if nobody stood in between

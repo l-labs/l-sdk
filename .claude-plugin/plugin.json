@@ -1,0 +1,64 @@
+{
+  "name": "l",
+  "version": "0.1.0",
+  "description": "Skills and language servers for L: q, C, Rust, Python, lPy, SQL, Parquet and ClickHouse",
+  "author": { "name": "L Labs" },
+  "homepage": "https://github.com/l-labs/l-sdk",
+  "skills": [
+    "./dbg/lsp",
+    "./ffi/c",
+    "./ffi/rust",
+    "./ffi/python",
+    "./ffi/python/lpy",
+    "./ffi/sql",
+    "./fdi/parquet",
+    "./fdi/clickhouse"
+  ],
+  "lspServers": {
+    "l": {
+      "command": "l",
+      "args": ["${CLAUDE_PLUGIN_ROOT}/dbg/lsp/lsp.q", "-q"],
+      "env": { "QINIT": "/dev/null" },
+      "extensionToLanguage": { ".q": "q" }
+    },
+    "clangd": {
+      "command": "clangd",
+      "env": {
+        "C_INCLUDE_PATH": "${CLAUDE_PLUGIN_ROOT}/ffi/c",
+        "CPLUS_INCLUDE_PATH": "${CLAUDE_PLUGIN_ROOT}/ffi/c"
+      },
+      "extensionToLanguage": {
+        ".c": "c",
+        ".h": "c",
+        ".cc": "cpp",
+        ".cpp": "cpp",
+        ".cxx": "cpp",
+        ".hpp": "cpp"
+      }
+    },
+    "rust-analyzer": {
+      "command": "rust-analyzer",
+      "extensionToLanguage": { ".rs": "rust" }
+    },
+    "pyright": {
+      "command": "pyright-langserver",
+      "args": ["--stdio"],
+      "extensionToLanguage": { ".py": "python", ".pyi": "python" }
+    }
+  },
+  "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "startup",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "sh",
+            "args": ["${CLAUDE_PLUGIN_ROOT}/dbg/lsp/servers.sh"],
+            "timeout": 5
+          }
+        ]
+      }
+    ]
+  }
+}

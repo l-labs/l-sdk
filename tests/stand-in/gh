@@ -1,0 +1,28 @@
+#!/bin/sh
+# Stands in for gh, version 2: serves the folders of $GH_DIR, one a release.
+# GH_AUTH=1: not signed in. GH_CUT=1: the download breaks off.
+
+echo "$*" >> "$GH_DIR.log"                                                      # for the test to read
+[ "$1 $2" != "auth status" ] || exit "${GH_AUTH:-0}"                            # who is signed in
+[ "$1" = release ] || exit 9                                                    # 9: words that it doesn't know
+job=$2 tag='' json='' dir='' files=''; shift 2                                  # view, or download
+case $1 in -*) ;; *) tag=$1; shift ;; esac                                      # without one: the newest
+while [ $# -gt 0 ]; do                                                          # every option here has a value
+  case $1 in                                                                    # as gh reads them
+    --json) json=$2 ;;                                                          # what is asked for
+    -q) ;;                                                                      # taken as understood
+    -D) dir=$2 ;;                                                               # where to put the files
+    -p) files="$files $2" ;;                                                    # which files
+    -R) [ "$2" = l-labs/l-sdk ] || exit 9 ;;                                    # no other repository
+    *) exit 9 ;;                                                                # a mistake in install.sh
+  esac                                                                          # one option read
+  shift 2                                                                       # with its value
+done                                                                            # all words are known
+[ "$tag" ] || tag=$(ls "$GH_DIR" | tail -n 1)                                   # the last by name
+cd "$GH_DIR/$tag" 2> /dev/null || { echo "release not found" >&2; exit 1; }     # as gh says it
+case $job:$json in                                                              # the two calls of install.sh
+  view:tagName) echo "$tag" ;;                                                  # which release
+  download:) [ ! "${GH_CUT:-}" ] || exit 1                                      # the network went away
+    for f in $files; do cp "$f" "$dir/" || exit 1; done ;;                      # no file by that name is an error
+  *) exit 9 ;;                                                                  # anything else
+esac                                                                            # its status is ours

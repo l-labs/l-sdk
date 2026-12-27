@@ -1,0 +1,20 @@
+#!/bin/sh
+# Stands in for uv: does the work with venv, and with a pip from outside, since
+# an environment of uv has none. UV_PIP is a Python with that pip.
+
+echo "$*" >> "$UV_LOG"                                                          # for the test to read
+[ "${UV_NO_CACHE:-}" ] || echo "a cache" >> "$UV_LOG"                           # a real one would write to ~/.cache
+case "$1 $2" in                                                                 # the calls of install.sh
+  "venv -q") [ "$3" = --python ] || exit 9                                      # 9: words that it doesn't know
+    exec "$4" -m venv --without-pip "$5" ;;                                     # the Python, and the folder
+  "pip install") [ "$3 $4" = "-q --python" ] || exit 9                          # always for a certain environment
+    p=$5; shift 5                                                               # its Python
+    for a; do shift                                                             # the other words
+      [ "$a" != --reinstall ] || a=--force-reinstall                            # pip's name for it
+      set -- "$@" "$a"                                                          # in the same order
+    done                                                                        # the rest is alike
+    exec "$UV_PIP" -m pip --python "$p" install -q "$@" ;;                      # pip works from outside
+  "pip uninstall") [ "$3 $5" = "-q --python" ] || exit 9                        # one package
+    exec "$UV_PIP" -m pip --python "$6" uninstall -q -y "$4" ;;                 # uv doesn't ask either
+  *) exit 9 ;;                                                                  # a mistake in install.sh
+esac                                                                            # exec doesn't come back

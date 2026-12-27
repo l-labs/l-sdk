@@ -1,0 +1,26 @@
+# l-clickhouse — ClickHouse Native & MergeTree reader/writer for L, via `2:`.
+# cdylib only: the L host binary dlopens the library; the host ABI symbols
+# resolve against the host process at load time.
+[package]                                                                       # Describe the plugin crate
+name = "l-clickhouse"                                                           # Identify the package to Cargo
+version = "0.1.0"                                                               # Version the ClickHouse plugin independently
+edition = "2021"                                                                # Use Rust 2021 language rules
+license = "Apache-2.0"                                                          # Declare the plugin license
+description = "ClickHouse Native & MergeTree reader/writer for L (bind via 2:)" # Describe how L loads the plugin
+
+[lib]                                                                           # Configure the dynamic library target
+name = "l_clickhouse"                                                           # Set the loader-visible library stem
+crate-type = ["cdylib"]                                                         # Export a native shared library
+
+[dependencies]                                                                  # Select runtime dependencies
+l = { package = "l-native", path = "../../ffi/rust", default-features = false } # Resolve ABI symbols from the L host
+lz4_flex = { version = "0.11", default-features = false, features = [           # Decode blocks and frames, with every bound checked
+  "std", "frame"] }                                                             # The frame part also writes .native.lz4 files
+zstd = { version = "0.13", default-features = false }                           # Decode zstd blocks and frames, and write .native.zst
+# pthread mutexes for the hand-offs TSan must see (fdi/shared/pool.rs Lock).
+libc = "0.2"                                                                    # Also gives freed memory back after a large read
+
+[profile.release]                                                               # Tune the shipped shared library
+opt-level = 3                                                                   # house rule: every build is -O3, stated not implied
+lto = true                                                                      # single cdylib: cross-crate inlining pays for itself
+codegen-units = 1                                                               # smaller, faster code; build time is irrelevant here

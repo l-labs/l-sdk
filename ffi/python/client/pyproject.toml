@@ -1,0 +1,22 @@
+[build-system]                                                                  # the same builder as for l-native
+requires = ["maturin>=1.0,<2.0"]                                                # the same range as for l-native
+build-backend = "maturin"                                                       # pip fetches it for the build, so nobody has to install maturin first
+[project]                                                                       # a wheel without the interpreter
+name = "l-client"                                                               # beside l-native it would overwrite the same package l
+version = "0.0.0.dev0"                                                          # A source build; a release stamps its own (2026.12.23.1)
+description = "Python bindings for the L native SDK, IPC client only"           # the last words tell it from l-native
+requires-python = ">=3.10"                                                      # the extension is the same abi3 build
+license = "LicenseRef-Proprietary"                                              # the same terms as the rest of the SDK
+license-files = ["LICENSE", "NOTICE"]                                           # links to the files at the top: pip puts their text beside the package
+authors = [{ name = "L Labs PBC" }]                                             # L Labs made it
+maintainers = [{ name = "L Labs PBC" }]                                         # whom an index names as the contact
+[project.optional-dependencies]                                                 # the same extras as l-native: a program can change wheels
+numpy = ["numpy>=1.26"]                                                         # for to_numpy and from_numpy
+arrow = ["numpy>=1.26", "pyarrow>=16"]                                          # l's Arrow conversion rewrites lanes with NumPy
+polars = ["numpy>=1.26", "polars>=2", "pyarrow>=16"]                            # Polars data crosses through Arrow
+pandas = ["pandas>=2", "pyarrow>=16"]                                           # pandas data too, as ArrowDtype columns
+[tool.maturin]                                                                  # the build sets L_PROVIDER=l, which links libl
+manifest-path = "../Cargo.toml"                                                 # one crate for both wheels: only the library differs
+module-name = "l._l"                                                            # l/__init__.py loads it: users import l, never l._l
+python-source = "."                                                             # its l/ holds links to the files in ../l
+sbom = { rust = false }                                                         # its list of crates names the folders of the machine that built it

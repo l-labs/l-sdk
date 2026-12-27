@@ -1,0 +1,29 @@
+# Build outputs
+# Keep Cargo build directories local
+target/
+# Exclude Python bytecode caches
+__pycache__/
+# Ignore generated distribution metadata
+*.egg-info/
+# Keep built Python wheels out of source control
+*.whl
+# The C examples (make all; make clean removes them)
+# Ignore the compiled IPC examples
+ffi/c/examples/01_ipc_client
+ffi/c/examples/07_local
+# Ignore the compiled embedding examples
+ffi/c/examples/02_embed
+ffi/c/examples/05_build
+# Ignore the compiled client examples
+ffi/c/examples/client/*
+!ffi/c/examples/client/*.c
+# Ignore shared objects built by the plugin examples
+ffi/c/examples/*.so
+# What the pages let you write into the root of the checkout
+/example*
+!/examples/
+/main.c
+/main.rs
+/libl.rlib
+# Ignore the SQL library copied beside sql.q
+ffi/sql/libl_sql.so
