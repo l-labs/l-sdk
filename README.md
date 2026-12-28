@@ -159,10 +159,8 @@ have edited that block, it says so, leaves the file alone and ends with status 1
 - **`--yes`** answers every question with its default: the shell file is written,
   and on a Mac the browser's download mark is taken off the copies. `uv` is
   downloaded, by its own installer, only after a yes that you type.
-- **Claude Code:** the plugin with every skill and language server is in
-  `~/l/agent`. If `claude` is on your PATH, `install.sh` asks whether to switch it
-  on; the answer is no unless you type yes. With `--yes`, add `--claude`. An update
-  leaves it on or off, and `--uninstall` takes it out again.
+- **Help for editors and assistants:** the skills and the q language server are in
+  `~/l/agent`: see [below](#help-for-editors-and-assistants).
 - **Fewer pieces, other variables:** `./install.sh --help` lists every option.
 
 To set up only one piece by hand, go on with the next section.
@@ -354,20 +352,7 @@ and its definition.
 | Parquet files | [`l-parquet`](fdi/parquet/SKILL.md) | that of q knows `.pq` | as for q | as for q |
 | ClickHouse's files | [`l-clickhouse`](fdi/clickhouse/SKILL.md) | that of q knows `.ch` | as for q | as for q |
 
-This checkout is also a plugin for Claude Code: `.claude-plugin/` says which
-skills and servers it has. Two commands switch all of them on:
-
-```sh
-claude plugin marketplace add /path/to/l-sdk                                    # The folder stays where it is
-claude plugin enable l@l-labs                                                   # In effect when the next session starts
-```
-
-Claude Code starts a server when it needs it, by its name: `l`, `clangd`,
-`rust-analyzer` and `pyright-langserver` have to be on your PATH. Nothing is
-downloaded. At the start of a session one line names those that are missing.
-[More about the plugin](dbg/lsp/README.md#claude-code).
-
-Without the plugin, copy the skills that you need into your project:
+Copy the skills that you need into your project, here for Claude Code:
 
 ```bash
 mkdir -p .claude/skills/l-python                                                # In your project, one folder for each skill

@@ -53,13 +53,12 @@
 - The Rust README says [what L's null is in each type](ffi/rust/README.md#nulls)
   and [how to trace a program](ffi/rust/README.md#trace-a-program).
 - q and each language, format and plugin has a skill for coding assistants, a
-  `SKILL.md` beside its README. LSDk's folder is a plugin for Claude Code that
-  switches on all skills and the language servers for q, C, C++, Rust and Python:
-  see [Help for editors and assistants](README.md#help-for-editors-and-assistants).
+  `SKILL.md` beside its README: see
+  [Help for editors and assistants](README.md#help-for-editors-and-assistants).
 - Editors and agents get help with q from L itself: errors while you type, the
   text of each name, completion, parameters and definitions. Three warnings show
   lines that L accepts and that go wrong when they run. See
-  [`dbg/lsp`](dbg/lsp/README.md) for VS Code, Neovim, Claude Code and others.
+  [`dbg/lsp`](dbg/lsp/README.md) for VS Code, Neovim and others.
   `l.h` has a line above each function that clangd shows, and
   `ffi/c/compile_flags.txt` lets it find the header.
 - The [L language reference](docs/LREF.md) is here: every keyword, operator,

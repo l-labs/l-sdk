@@ -6,7 +6,7 @@
 # wget, gh and uv are stand-ins from the folder stand-in. --uv PROGRAM takes a real uv.
 # NAME runs only the test of that name. The tests of the real pieces are in
 # installed.sh.
-import argparse, hashlib, io, json, os, platform, pty, re, shutil               # all of these are Python's own
+import argparse, glob, hashlib, io, os, platform, pty, re, shutil               # all of these are Python's own
 import signal, subprocess, sys, tarfile, tempfile, time, zipfile                # so nothing has to be installed
 
 TESTS = os.path.dirname(os.path.abspath(__file__))                              # this folder
@@ -227,15 +227,12 @@ def t_fresh(b):                                                                 
     assert subprocess.check_output(r, text=True) == "1\n"                       # has this release
     assert "site-packages/lpy/_lib/p.q" in get(p + "/p.q")                      # and L loads its q file
     assert get(b.home + "/" + RC).count(BLOCK) == 1                             # the shell finds it
-    own = json.loads(t["agent/.claude-plugin/plugin.json"])                     # the plugin for Claude Code
-    want = [x[2:] + "/SKILL.md" for x in own["skills"]]                         # a page for each language
-    text = json.dumps([own["lspServers"], own["hooks"]])                        # its servers and its script
-    want += re.findall(r"\$\{CLAUDE_PLUGIN_ROOT\}/([^\"]+)", text)              # each file or folder that they name
-    assert "dbg/lsp/lsp.q" in want and "ffi/c" in want, want                    # there are some
-    lost = [x for x in want if not os.path.exists(p + "/agent/" + x)]           # no name may lead to nothing
-    assert not lost, lost                                                       # or Claude Code says so at each start
+    want = glob.glob("[df]*/**/SKILL.md", root_dir=HERE, recursive=True)        # a page for each language
+    assert len(want) > 7, want                                                  # there are some
+    lost = [x for x in want if not os.path.exists(p + "/agent/" + x)]           # tree() passes over every folder python
+    assert not lost, lost                                                       # all of them came
     assert t["agent/ffi/c/l.h"] == t["include/l.h"]                             # clangd shows the l.h of this release
-    assert "agent/dbg/lsp/names.txt" in t                                       # the q server reads it
+    assert "agent/dbg/lsp/lsp.q" in t and "agent/dbg/lsp/names.txt" in t        # the q server, and what it reads
     assert p + "/agent/dbg/lsp/README.md" in b.out, b.out                       # an editor's way to q
     b.tidy()                                                                    # and no leftovers
 
@@ -291,7 +288,7 @@ def t_less(b):                                                                  
     b.yes("2", "--without", "clickhouse,python")                                # now without
     t = b.tree()                                                                # what is left
     left = [x for x in t if "clickhouse" in x or "ch.q" in x]                   # a file or a link
-    assert left == ["agent/fdi/clickhouse/SKILL.md"], left                      # plugin.json names every page
+    assert left == ["agent/fdi/clickhouse/SKILL.md"], left                      # the skills stay together
     b.yes("2", "--without=python")                                              # and with it again
     assert "lib/libl_clickhouse.so" in b.tree()                                 # it is back
 
@@ -942,76 +939,23 @@ def t_check(b):                                                                 
     assert b.tree() == was                                                      # and takes nothing away
 
 
-def with_claude(b):                                                             # put claude on the PATH of B
-    stand_in(b.bin + "/claude", "claude")                                       # the stand-in
-    b.conf, b.log = b.home + "/.claude", b.top + "/claude.log"                  # what it writes
-    b.list = b.conf + "/plugins/known_marketplaces.json"                        # the folders that it knows
-
-
-def t_claude(b):                                                                # the plugin for Claude Code, on and off
-    b.no(2, "no claude on the PATH", "--yes", "--claude", "--from", b.dir("1")) # asked for, but it isn't here
-    assert not os.path.exists(b.place)                                          # so nothing was begun
-    b.yes("1", *NOPY)                                                           # without the option
-    hand = ["marketplace add %s/agent" % b.place, "enable l@l-labs"]            # what the user can type
-    assert all("claude plugin " + x in b.out for x in hand), b.out              # is shown
-    with_claude(b), b.yes("1", *NOPY)                                           # now it is here
-    assert not os.path.exists(b.log) and hand[0] in b.out, b.out                # --yes is no yes to that: it wasn't started
-    b.yes("1", *NOPY, "--claude")                                               # now asked for
-    assert "to Claude Code" in b.out and "has the plugin in" in b.out, b.out    # in the plan, and at the end
-    assert '"%s/agent"' % b.place in get(b.list)                                # it knows the folder
-    assert os.path.exists(b.conf + "/on")                                       # and it is on
-    b.yes("1", *NOPY, "--claude")                                               # again: "already enabled" is no failure
-    was = get(b.log)                                                            # what claude was asked so far
-    b.ok("--update", "--yes", "--from", b.dir("2"))                             # the folder is another one now
-    assert get(b.log) == was and "has the plugin in" in b.out, b.out            # at the same path, so claude isn't needed
-    assert b.tree()["agent/ffi/c/l.h"] == b"/* 2 */"                            # with the new files
-    b.ok("--uninstall", "--dry-run")                                            # the plan
-    assert "its plugin from Claude Code" in b.out, b.out                        # says it
-    b.ok("--uninstall", "--yes")                                                # off, and forgotten
-    assert not os.path.exists(b.conf + "/on") and get(b.list) == "{}\n"         # as before
-    assert not os.path.exists(b.place) and "NOTE" not in b.out, b.out           # and nothing is left
-    b.tidy()                                                                    # no note either
-
-
-def t_claude_ask(b):                                                            # the question
-    with_claude(b)                                                              # it comes only if claude is here
-    n = ["", b.dir("1"), "n", "none", "", "", ""] + LD + ["none"]               # all before it
-    assert b.talk(n + ["", "n"]) == 0, b.out                                    # the return key
-    assert "for Claude Code? [y/N]" in b.out, b.out                             # is a no
-    assert "to Claude Code" not in b.out, b.out                                 # so it isn't in the plan
-    assert b.talk(n + ["y", "n"]) == 0, b.out                                   # a yes, but no at the end
-    assert "to Claude Code" in b.out and not os.path.exists(b.log), b.out       # in the plan, but claude wasn't started
-    assert b.talk(n + ["y", "y"]) == 0, b.out                                   # and now all of it
-    assert os.path.exists(b.conf + "/on"), b.out                                # on
-    n = ["", b.dir("1"), "", "", ""] + LD + ["none", "y"]                       # the pieces are known now
-    assert b.talk(n) == 0 and "for Claude Code?" not in b.out, b.out            # and so is the plugin: no question
-    b.ok("--uninstall", "--yes")                                                # out, and one from another folder
-    put(b.list, '{"l-labs": {"source": {"path": "/src/LSDk"}}}\n')              # the user's own checkout
-    n = ["", b.dir("1"), "n", "none", "", "", ""] + LD + ["none", "n"]          # from the start
-    assert b.talk(n) == 0 and "for Claude Code?" not in b.out, b.out            # he has the plugin: not asked either
-
-
-def t_claude_not(b):                                                            # what can go wrong with it
-    with_claude(b)                                                              # it is here
-    a = ["--yes", "--from", b.dir("1"), *NOPY, "--claude"]                      # the same call
-    for word in "marketplace", "enable":                                        # each of its two steps
-        b.no(1, "didn't take the plugin", *a, CLAUDE_FAIL=word)                 # fails: status 1
-        assert "no: " + word in b.out and "done " in b.out, b.out               # its own words; L is installed
-    b.ok("--uninstall", "--yes")                                                # it knew the folder, but it was off
-    assert get(b.list) == "{}\n" and "NOTE" not in b.out, b.out                 # forgotten all the same
-    other = put(b.list, '{"l-labs": {"source": {"path": "/src/LSDk"}}}\n')      # the user's own checkout
-    b.no(1, "claude plugin marketplace remove l-labs", *a)                      # isn't replaced
-    assert "/src/LSDk" in get(other), get(other)                                # it still is the one
-    b.ok("--uninstall", "--yes")                                                # nor is it
-    assert "/src/LSDk" in get(other), get(other)                                # taken out
-    os.remove(other), b.ok(*a), os.remove(b.bin + "/claude")                    # claude goes away after the install
-    b.ok("--uninstall", "--yes")                                                # that is no reason to stop
-    assert "marketplace remove l-labs" in b.out, b.out                          # the user is told what is left
-    assert not os.path.exists(b.place), b.out                                   # which isn't in the place
-    os.remove(other), with_claude(b)                                            # nothing is known now
-    b.ok(*a, CLAUDE_CONFIG_DIR=b.home + "/c")                                   # its settings are elsewhere
-    b.ok("--uninstall", "--yes", CLAUDE_CONFIG_DIR=b.home + "/c")               # and found there
-    assert get(b.home + "/c/plugins/known_marketplaces.json") == "{}\n"         # forgotten
+def t_had_plugin(b):                                                            # an earlier install.sh put a plugin for Claude Code there
+    def had(v):                                                                 # the place as that one left it
+        x = "agent/.claude-plugin/plugin.json"                                  # one of its two files
+        put(b.place + "/" + x, "{}")                                            # and it was on its list
+        with open(b.place + "/.installed/files", "a") as f:                     # with its sum
+            f.write(hashlib.sha256(b"{}").hexdigest() + "  " + x + "\n")        # as sums() writes it
+        assert "claude plugin" not in b.out, b.out                              # nothing was said before
+    b.yes("1", *NOPY), had("1")                                                 # the old one
+    conf = put(b.home + "/.claude/plugins/known_marketplaces.json", "l-labs")   # the settings of Claude Code
+    b.ok("--update", "--yes", "--from", b.dir("2"))                             # goes through
+    assert b.out.count("claude plugin marketplace remove l-labs") == 1, b.out   # and says what the user can type
+    assert not os.path.exists(b.place + "/agent/.claude-plugin"), b.out         # it is gone, not kept as the user's
+    b.ok("--update", "--yes", "--from", b.dir("2"))                             # once more
+    assert "Claude" not in b.out, b.out                                         # that was the last word of it
+    had("2"), b.ok("--uninstall", "--yes")                                      # the same without an update
+    assert b.out.count("claude plugin marketplace remove l-labs") == 1, b.out   # said
+    assert not os.path.exists(b.place) and get(conf) == "l-labs", b.out         # all is gone, and those settings are as they were
 
 
 def main():                                                                     # run the tests that were named, or all

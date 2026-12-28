@@ -6,9 +6,8 @@
 #   ./install.sh --help           every option
 #
 # The folder is ~/l, where L itself looks when nothing is set. Nothing outside
-# it is written, except one block in the shell file that you name, and, after a
-# yes, the plugin's entry in the settings of Claude Code, by claude itself. No
-# sudo, no system package, and nothing is deleted that this script didn't write.
+# it is written, except one block in the shell file that you name. No sudo, no
+# system package, and nothing is deleted that this script didn't write.
 # It is POSIX sh: dash runs it, and so does the bash 3.2 of a Mac.
 #
 # An update is unpacked beside the old release, in PLACE/.new, and tried there.
@@ -56,7 +55,6 @@ usage() {                                                                       
   say "  --python-packages also $MODULES, from pypi.org"                        # never without this option or a yes
   say "  --set NAME        one of $VARS"                                        # may be given several times
   say "  --no-set NAME     leave that variable alone"                           # also several times
-  say "  --claude          switch on the plugin for Claude Code"                # never without this option or a typed yes
   say "  --shell-file FILE where the variables go, or none"                     # else the file of your shell
   say "  --dry-run         show what would happen, and stop"                    # nothing is written
   say "  --update          a newer release, with the answers of the last time"  # from the notes in the place
@@ -456,14 +454,14 @@ unpack() {                                                                      
 put() { mv "$@" || full; }                                                      # within one file system
 into() { cat > "$new/$1" || full; }                                             # into FILE, at the end of a pipe: || exit 1
 
-agent() {                                                                       # the plugin for Claude Code, with every skill
-  set -- .claude-plugin/plugin.json .claude-plugin/marketplace.json             # what it reads first
-  for f in lsp.q names.txt servers.sh README.md SKILL.md; do                    # q in any editor
+agent() {                                                                       # the skills, and the q server: for editors and assistants
+  set --                                                                        # the list of the files
+  for f in lsp.q names.txt README.md SKILL.md; do                               # q in any editor
     set -- "$@" "dbg/lsp/$f"; done                                              # its tests stay in the checkout
   for f in "$here"/f[fd]i/*/SKILL.md "$here"/ffi/python/lpy/SKILL.md; do        # beside each language
-    set -- "$@" "${f#"$here"/}"; done                                           # all of them: the plugin names each
+    set -- "$@" "${f#"$here"/}"; done                                           # all of them
   for f; do mkdir -p "$new/agent/${f%/*}" || full                               # the folders of the checkout
-    cp "$here/$f" "$new/agent/$f" || full; done                                 # so that plugin.json fits both
+    cp "$here/$f" "$new/agent/$f" || full; done                                 # so that one page fits both
   cp "$new/include/l.h" "$new/agent/ffi/c/" || full                             # for clangd: the one of this release
 }                                                                               # nothing is written there later
 
@@ -734,26 +732,6 @@ write_shell() {                                                                 
     say "           $l"; fi                                                     # the place itself is whole
 }                                                                               # the variables are in env.sh
 
-# ── Claude Code ─────────────────────────────────────────────────────────────
-known() {                                                                       # known WHAT: has its list this name, or this folder
-  f=${CLAUDE_CONFIG_DIR:-$HOME/.claude}/plugins                                 # where it keeps the list
-  f=${CLAUDE_CODE_PLUGIN_CACHE_DIR:-$f}/known_marketplaces.json                 # both can be moved by the user
-  grep -qF "\"$1\"" "$f" 2> /dev/null                                           # only read; claude itself writes it
-}                                                                               # no such file: it knows nothing
-
-claude_do() {                                                                   # claude_do WORD..: claude plugin WORD.., in silence
-  (cd / && exec claude plugin "$@") > "$tmp/said" 2>&1 < /dev/null              # no project's settings count there
-}                                                                               # its status; said has its words
-
-claude_on() {                                                                   # make the plugin known, and switch it on
-  if known l-labs && ! known "$place/agent"; then                               # a checkout of the user, perhaps
-    say "it has l-labs from another folder. First:" > "$tmp/said"               # claude would replace it without a word
-    say "claude plugin marketplace remove l-labs" >> "$tmp/said"; return 1; fi  # the user decides
-  claude_do marketplace add --scope user "$place/agent" || return 1             # read in place: an update swaps the folder
-  claude_do enable --scope user l@l-labs ||                                     # for sessions that start later
-    grep -q "already enabled" "$tmp/said"                                       # which is what we want
-}                                                                               # the reason is in said
-
 # ── the answers ─────────────────────────────────────────────────────────────
 read_answers() {                                                                # of the last time, unless an option was given
   [ -r "$notes/answers" ] || return 0                                           # a first install
@@ -860,6 +838,10 @@ lacking() {                                                                     
 
 # ── install and update ──────────────────────────────────────────────────────
 no_l() { die "no L of this script in $place" 2; }                               # --dir names the place
+plugin_note() {                                                                 # an earlier install.sh had a plugin for Claude Code in the place
+  [ ! -e "$place/agent/.claude-plugin" ] || say "  NOTE     if Claude Code" \
+    "still knows l-labs, type: claude plugin marketplace remove l-labs"         # that switches it off as well
+}                                                                               # its settings are never touched here
 
 questions() {                                                                   # every answer, before anything is written
   if [ ! "$given_place" ] && [ "$job" != update ]; then                         # an update asks nothing it knows
@@ -888,10 +870,6 @@ questions() {                                                                   
   [ "$rc" ] || { rc=$(shell_file)                                               # the usual one
     [ "$job" = update ] || ask rc "Shell file for them, or none?" "$rc"; }      # any file will do
   [ "$rc" = none ] || rc=$(whole "$rc")                                         # none is a word, not a file
-  if [ "$claude" ]; then have claude || die "--claude: no claude on the PATH" 2 # before anything is written
-  elif have claude && [ ! "$yes" ] && [ "$job" != update ] &&                   # it changes the settings of another program
-    ! known l-labs && sure "Switch on the plugin for Claude Code?" n            # so only by a typed yes
-  then claude=1; fi                                                             # an update leaves it as it is
 }                                                                               # up to here only questions
 
 plan() {                                                                        # show it, and ask for the last word
@@ -917,8 +895,7 @@ plan() {                                                                        
   [ $# = 0 ] || say "  leave out $*"                                            # the reason comes at the end
   if [ "$rc" = none ]; then say "  no shell file is changed"                    # what to do instead comes at the end
   else say "  write    a block of 3 lines to $rc, for$set"; fi                  # the block names env.sh
-  [ ! "$claude" ] || say "  add      the plugin in $place/agent to Claude Code" # it writes that to its own settings
-  say "  Nothing else is changed."                                              # and it isn't
+  plugin_note; say "  Nothing else is changed."                                 # and it isn't
   r=$(running | tr '\n' ' ')                                                    # they keep the old files
   [ ! "$r" ] || say "  NOTE     L runs from there: stop process ${r}first"      # a plugin loaded later wouldn't fit
   if [ "$dry" ]; then say "Files for --from: SHA256SUMS.txt$chosen"; exit 0; fi # for a machine without a network
@@ -967,9 +944,6 @@ install() {                                                                     
     say "           or go without it: --without python"; fi                     # L doesn't need it
   if [ -x "$env/bin/python" ] && with python; then from_l; fi                   # the other way round
   write_shell                                                                   # last: L is there when a shell looks for it
-  if [ "$claude" ] && ! claude_on; then fail=1                                  # all else is in place
-    say "  NOTE     Claude Code didn't take the plugin:"                        # and why
-    sed "s/^/           /" "$tmp/said"; fi                                      # in its own words
   say "  done     $place"                                                       # nothing moves after this
   l=$(lacking)                                                                  # now a look at the machine
   if [ "$l" ]; then say ""                                                      # nothing of it stops L
@@ -979,10 +953,6 @@ install() {                                                                     
   say "To test everything:  $here/install.sh --check"                           # the tests are in the checkout
   ! with vscode || for f in "$place"/vscode/*.vsix; do                          # one
     say "For VS Code:  code --install-extension $f"; done                       # that writes outside the place
-  if known "$place/agent"; then                                                 # now, or since an earlier install
-    say "Claude Code has the plugin in $place/agent (see /plugin there)"        # the user may have switched it off
-  else say "For Claude Code:  claude plugin marketplace add $place/agent"       # the same by hand
-    say "                  claude plugin enable l@l-labs"; fi                   # both are needed
   say "For q in Neovim and other editors:  $place/agent/dbg/lsp/README.md"      # they need a few lines each
   say "For another assistant:  the pages SKILL.md in $place/agent"              # it has a folder of its own for them
   exit "$fail"                                                                  # 1 if Python failed
@@ -1004,16 +974,9 @@ uninstall() {                                                                   
   say "           files that you added or changed there stay"                   # and are named
   [ ! "$venv" ] || say "  remove   the package l-native from $venv"             # nothing else of it
   [ ! "$rc" ] || say "  remove   the block of 3 lines from $rc"                 # no other line
-  ! known "$place/agent" || say "  remove   its plugin from Claude Code"        # also if the user made it known
+  plugin_note                                                                   # which is not on them
   [ ! "$dry" ] || exit 0                                                        # --dry-run
   [ "$yes" ] || sure "Go on?" n || { say "Nothing was changed."; exit 0; }      # as for the install
-  if known "$place/agent"; then                                                 # before the folder goes
-    claude_do disable --scope user l@l-labs                                     # 1 if it was off
-    claude_do marketplace remove l-labs; fi                                     # so it forgets the place
-  if known "$place/agent"; then                                                 # claude may be gone
-    say "  NOTE     Claude Code still looks for the plugin. Take it out:"       # it does no harm
-    say "           claude plugin disable l@l-labs"                             # both, in this order
-    say "           claude plugin marketplace remove l-labs"; fi                # the user can do it later
   if [ -e "$rc" ]; then (block "$rc") 2> /dev/null || no_block "$rc" $?; fi     # first, so no shell looks for the rest
   if [ -f "$rc" ] && [ ! -s "$rc" ] && [ ! -e "$notes/shell-file.before" ]      # empty, and it wasn't there before
   then rm -f "${rc:?}"; fi                                                      # so this script made it
@@ -1049,7 +1012,7 @@ main() {                                                                        
   yes='' from='' tag='' cpu_wish='' without='' modules='' wish='' rc='' dry=''  # nothing chosen yet
   pytool='' venv='' program='' given_tool='' get_uv='' fetch='' minor=''        # about Python
   given_place='' given_without='' old_set='' lack='' no_py='' job=install       # about earlier answers
-  long='' claude='' release='' jit='' no_lib=''                                 # about the release, and what its Python lacks
+  long='' release='' jit='' no_lib=''                                           # about the release, and what its Python lacks
   tmp='' mine='' made='' new='' marked='' fail=0                                # what clean() needs to know
   : "${HOME:?install.sh needs HOME}"                                            # L does too
   place=$HOME/l here=$(cd "$(dirname "$0")" && pwd)                             # the default, and this checkout
@@ -1073,7 +1036,6 @@ main() {                                                                        
       --python-packages) modules=1 ;;                                           # a yes to pypi.org
       --set | --no-set) in_list "$2" "$VARS" || die "$1 $2: one of $VARS" 2     # no other variable
         [ "$1" = --set ] && wish="$wish +$2" || wish="$wish -$2"; shift ;;      # + and - say which
-      --claude) claude=1 ;;                                                     # a yes to the plugin
       --shell-file) rc=$2; shift ;;                                             # or none
       --dry-run) dry=1 ;;                                                       # show only
       --update | --check | --uninstall) job=${1#--} ;;                          # another job

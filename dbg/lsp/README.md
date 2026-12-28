@@ -14,7 +14,6 @@ named no other.
 - [What you get](#what-you-get)
 - [VS Code](#vs-code)
 - [Neovim](#neovim)
-- [Claude Code](#claude-code)
 - [Another editor](#another-editor)
 - [Without an editor](#without-an-editor)
 - [What it doesn't do](#what-it-doesnt-do)
@@ -74,34 +73,6 @@ vim.lsp.enable({ 'clangd', 'rust_analyzer', 'pyright' })
 `K` shows the text of a name, `Ctrl-X Ctrl-O` completes it, and
 `:lua vim.diagnostic.setloclist()` lists the errors.
 
-## Claude Code
-
-LSDk's folder is a plugin with four servers, for q, C and C++, Rust and Python,
-and with the skill of each language and format. Claude Code then sees the
-errors of a file after each edit, and can ask for texts and definitions. Switch
-it on, and off again, in a shell:
-
-```sh
-claude plugin marketplace add /path/to/l-sdk                                    # Tells Claude Code where the plugin is; copies nothing
-claude plugin enable l@l-labs                                                   # For the sessions that start from now on
-claude plugin details l@l-labs                                                  # What is in it, and what it costs in tokens
-claude plugin disable l@l-labs                                                  # Off
-claude plugin marketplace remove l-labs                                         # And forgotten
-```
-
-- The servers are programs of yours, found by name on the PATH: `l`, `clangd`,
-  `rust-analyzer` and `pyright-langserver`. When a session starts,
-  [servers.sh](servers.sh) looks for them and names the missing ones in one line.
-  It says nothing if all are there. rustup's stand-in counts as there:
-  `rustup component add rust-analyzer` puts the server behind it.
-- clangd finds `l.h` from any project: the plugin sets `C_INCLUDE_PATH` and
-  `CPLUS_INCLUDE_PATH` for clangd alone. Your `CPATH` stays in effect; your own
-  values of these two don't, inside that clangd.
-- pyright knows the package `l` if it is installed in your project's Python.
-- Another plugin may bring a server for the same files. Only one serves them:
-  `/plugin`, tab Errors, says which one isn't used.
-- For one session only: `claude --plugin-dir /path/to/l-sdk`.
-
 ## Another editor
 
 Any editor that takes the command of a language server can use it:
@@ -143,7 +114,7 @@ rust-analyzer the crate as
 says, and pyright the package `l` where it is installed.
 
 In a checkout of [LSDk](https://github.com/l-labs/l-sdk), `test.py` tries all
-four servers and the plugin. The installer leaves it out:
+four servers. The installer leaves it out:
 
 ```sh
 python3 dbg/lsp/test.py                                                         # A server that isn't installed is skipped

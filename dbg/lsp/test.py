@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Tests of the language servers for L, C, Rust and Python, and of the plugin.
+"""Tests of the language servers for L, C, Rust and Python, and of the skills.
 
-    python3 test.py [plugin|q|c|rust|python ...]
+    python3 test.py [skills|q|c|rust|python ...]
 
 Each server starts as an editor starts it and is asked what an editor asks.
 L, CLANGD, RUST_ANALYZER and PYRIGHT hold the commands, else l, clangd,
@@ -24,7 +24,6 @@ import time                                                                     
 
 HERE = pathlib.Path(__file__).resolve().parent                                  # dbg/lsp
 ROOT = HERE.parents[1]                                                          # the SDK
-PLUGIN = ROOT / ".claude-plugin/plugin.json"                                    # what Claude Code reads
 WORD = "textDocument/"                                                          # how most methods begin
 bad = []                                                                        # the checks that failed
 
@@ -149,12 +148,12 @@ def find(name, other):                                                          
     return [other] if shutil.which(other) else None                             # or the usual one
 
 
-def start(name):                                                                # how Claude Code starts a server of the plugin
-    own = json.loads(PLUGIN.read_text())["lspServers"][name]                    # its settings
-    def full(x):                                                                # a value of them
-        return x.replace("${CLAUDE_PLUGIN_ROOT}", str(ROOT))                    # the SDK's folder
-    env = {k: full(v) for k, v in own.get("env", {}).items()}                   # what it sets for this server
-    return [full(x) for x in own.get("args", [])], {**os.environ, **env}        # beside the user's own
+def start(name):                                                                # how the pages tell an editor to start a server
+    c = str(ROOT / "ffi/c")                                                     # the folder of l.h
+    args, env = {"l": ([str(HERE / "lsp.q"), "-q"], {"QINIT": "/dev/null"}),    # no file q.q of the project
+                 "clangd": ([], {"C_INCLUDE_PATH": c, "CPLUS_INCLUDE_PATH": c}),# for any project
+                 "pyright": (["--stdio"], {})}.get(name, ([], {}))              # the others need no more
+    return args, {**os.environ, **env}                                          # beside the user's own
 
 
 def ports(pid):                                                                 # how many ports a process listens on
@@ -348,9 +347,9 @@ def q_rough(exe, folder):                                                       
 
 
 def q_safe(folder):                                                             # it runs no code, opens no port, reads no start file
-    args, env = start("l")                                                      # as in plugin.json
+    args, env = start("l")                                                      # as an editor does it
     code = HERE.parent / "vscode/extension.js"                                  # the editor's
-    for path in PLUGIN, HERE / "README.md", code:                               # the three ways to start it
+    for path in HERE / "README.md", code:                                       # the two ways to start it
         got = path.read_text()                                                  # its command
         check(f"{path.name} sets QINIT to /dev/null", re.search(                # in each language's way
               r"QINIT\W+/dev/null", got), "not found")                          # so no q.q runs
@@ -445,18 +444,18 @@ def c_client(exe):                                                              
         (folder / "inc").mkdir()                                                # a folder that the user's CPATH names
         (folder / "inc/own.h").write_text("#define OWN 1\n")                    # with a header
         mine = dict(os.environ, CPATH=str(folder / "inc"))                      # the user's own setting
-        more = {k: v for k, v in start("clangd")[1].items() if "INCLUDE" in k}  # what the plugin adds to it
+        more = {k: v for k, v in start("clangd")[1].items() if "INCLUDE" in k}  # what the page adds to it
         for kind in "c", "cpp":                                                 # each has a variable of its own
             file = folder / f"a.{kind}"                                         # clangd goes by its ending
             c = Client(exe, folder, env=mine)                                   # first the control
-            got = errors(c.open(file, kind, text))                              # without the plugin
+            got = errors(c.open(file, kind, text))                              # without it
             c.close()                                                           # this one is done
-            check(f"control: without the plugin a .{kind} file lacks l.h only", # else the test proves nothing
+            check(f"control: by itself a .{kind} file lacks l.h only",          # else the test proves nothing
                   "l.h" in str(got) and "own.h" not in str(got), got)           # own.h comes from CPATH
-            c = Client(exe, folder, env={**mine, **more})                       # now as the plugin starts it
+            c = Client(exe, folder, env={**mine, **more})                       # now as the page starts it
             got = errors(c.open(file, kind, text))                              # the same file
             c.close()                                                           # it ends with its editor
-            check(f"with the plugin a .{kind} file has l.h, and CPATH holds",   # both headers are found
+            check(f"as on the page a .{kind} file has l.h, and CPATH holds",    # both headers are found
                   not got, got)                                                 # so nothing is wrong
 
 
@@ -470,63 +469,20 @@ def python_client(exe):                                                         
            "ctx.open", "Open a connection", "wrong = nothing\n")                # a text of the package
 
 
-def plugin(exe):                                                                # .claude-plugin and what it names
-    own = json.loads(PLUGIN.read_text())                                        # it is JSON
-    shop = json.loads((PLUGIN.parent / "marketplace.json").read_text())         # so is this
-    got = [(x["name"], x["source"]) for x in shop["plugins"]]                   # what it offers
-    check("marketplace.json offers it", got == [(own["name"], "./")], got)      # and where it is
-    got = {p.name for p in PLUGIN.parent.iterdir()}                             # all that lies there
-    check(".claude-plugin has the two files that the format asks for",          # the rest is in dbg/lsp
-          got == {"plugin.json", "marketplace.json"}, got)                      # no third
-    here = {str(p.parent.relative_to(ROOT))                                     # every skill of the SDK
-            for p in ROOT.glob("[df]*/**/SKILL.md")}                            # in dbg, fdi and ffi
-    got = {x.removeprefix("./") for x in own["skills"]}                         # those of the plugin
-    check("the plugin has every skill of the SDK", got == here, got ^ here)     # and no other
+def skills(exe):                                                                # a page for each language, format and plugin
     names = []                                                                  # to see that none comes twice
-    for folder in sorted(got & here):                                           # each one
+    for page in sorted(ROOT.glob("[df]*/**/SKILL.md")):                         # in dbg, fdi and ffi
         head = re.match(r"---\nname: (\S+)\ndescription: (.+)\n---\n",          # as the format wants it
-                        (ROOT / folder / "SKILL.md").read_text("utf-8"))        # at the top of the file
-        check(f"{folder}/SKILL.md has a name and a description",                # an assistant chooses by them
+                        page.read_text("utf-8"))                                # at the top of the file
+        check(f"{page.relative_to(ROOT)} has a name and a description",         # an assistant chooses by them
               head and len(head[2]) <= 1024, head)                              # the format's limit
-        names.append(head[1] if head else folder)                               # what the user sees
-    check("each skill has its own name", len(set(names)) == len(names), names)  # l-c, l-rust
-    servers = own["lspServers"]                                                 # what it starts
-    asks = {x["command"] for x in servers.values()}                             # the programs
-    want = {x[1] for name, x in TESTS.items() if name != "plugin"}              # those tested here
-    check("each server has a test here", asks == want, asks ^ want)             # and in no other list
-    for name in servers:                                                        # what they are given
-        args, env = start(name)                                                 # as Claude Code fills it in
-        got = [x for x in args + [env[k] for k in servers[name].get("env", {})] # each path
-               if x.startswith("/") and not os.path.exists(x)]                  # that isn't there
-        check(f"the files of {name} exist", not got, got)                       # in this SDK
-    got = [k for x in servers.values() for k in x.get("env", {})] + list(own)   # every setting by name
-    check("no setting outside of a server's own", "CPATH" not in got            # a user may have that one
-          and not {"env", "settings"} & set(own), got)                          # these would hold for the session
-    hook = own["hooks"]["SessionStart"][0]["hooks"][0]                          # what runs at the start
-    run = [hook["command"]] + [x.replace("${CLAUDE_PLUGIN_ROOT}", str(ROOT))    # the shell
-                               for x in hook["args"]]                           # and our script
-    with tempfile.TemporaryDirectory() as name:                                 # a PATH of our own
-        for x in asks:                                                          # with all the servers
-            pathlib.Path(name, x).write_text("#!/bin/sh\nexit 1\n")             # that must not be started
-            pathlib.Path(name, x).chmod(0o755)                                  # a program
-        def say():                                                              # what the script says
-            return subprocess.run([shutil.which(run[0])] + run[1:], cwd=name,   # in a folder without L
-                                  env={"PATH": name}, capture_output=True)      # it needs no other program
-        got = say()                                                             # all are there
-        check("nothing is said if no server is missing", (got.returncode,       # a quiet start
-              got.stdout + got.stderr) == (0, b""), got)                        # no output at all
-        for x in sorted(asks):                                                  # one at a time
-            os.rename(f"{name}/{x}", f"{name}/{x}.off")                         # gone
-            got = say()                                                         # the script again
-            text = json.loads(got.stdout or b"{}").get("systemMessage", "")     # for the user
-            check(f"a missing {x} is named, in one line, and no other",         # by its program's name
-                  text.endswith(f"PATH: {x}") and got.stdout.count(b"\n") == 1  # the end of the line
-                  and got.returncode == 0 and not got.stderr, got)              # and no fault
-            os.rename(f"{name}/{x}.off", f"{name}/{x}")                         # back
+        names.append(head[1] if head else page)                                 # what the user sees
+    check("each skill has its own name", len(set(names)) == len(names) > 7,     # l-c, l-rust
+          names)                                                                # and all eight are here
 
 
 TESTS = {                                                                       # language: variable, program, test
-    "plugin": ("", "sh", plugin),                                               # it needs only a shell
+    "skills": ("", "sh", skills),                                               # it needs no server
     "q": ("L", "l", q),                                                         # L's own
     "c": ("CLANGD", "clangd", c_client),                                        # of LLVM or Xcode
     "rust": ("RUST_ANALYZER", "rust-analyzer", rust_client),                    # a part of rustup

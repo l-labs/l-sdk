@@ -35,7 +35,7 @@ and Python (connect, call, build, read, async, errors, threads),
 each run against an L server.
 
 **[`dbg/lsp/`](../dbg/lsp/README.md)**: a language server for q, run by L. The same
-page sets up the servers of C, Rust and Python, and the plugin for Claude Code.
+page sets up the servers of C, Rust and Python.
 
 **[`dbg/vscode/`](../dbg/vscode/README.md)**: the editor client. A VS Code extension that attaches
 to an L process's debug port over DAP; the release ships it as a `.vsix`. It
