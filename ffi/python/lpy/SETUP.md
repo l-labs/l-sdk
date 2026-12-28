@@ -12,8 +12,6 @@ The first puts the newest release of L into `~/l`, with a Python that has lPy. I
 picks the files for your processor and your Python, and ends in `L is ready`. In
 the second Python calls L, in the third L calls Python. Each prints `2`.
 
-- While this repository is private, sign in once before it, with
-  [gh](https://cli.github.com): `gh auth login`.
 - If no Python from 3.10 to 3.14 here will do, the installer brings one, inside
   `~/l`. It uses no `sudo` and changes nothing else but your shell file.
 - Later: `l-sdk/install.sh --update --yes` for a newer release,

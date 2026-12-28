@@ -18,9 +18,6 @@ into `~/l`, usually in less than a minute, and ends in `L is ready`. Open a new
 terminal, type `l`, then `1+1`. Only L and Python: [lPy](ffi/python/lpy/SETUP.md).
 More: [Install everything](#install-everything).
 
-While this repository is private, sign in once before it, with
-[gh](https://cli.github.com): `gh auth login`.
-
 ## About LSDk
 
 > *NOTE* LSDk uses either the IPC library (`libl`) or, for Enterprise customers, the
