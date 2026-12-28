@@ -1,27 +1,29 @@
 # Set up lPy
 
-From nothing to a call in each direction. [README.md](README.md) then says what
-the two sides can do.
-
-You need CPython 3.10 to 3.14 with `venv` and `pip`. Calling L from Python needs
-the wheel alone. To call Python from L you also need the L executable of the
-same release: take [the one for your processor](../../../README.md#choose-your-setup),
-save it as `l` in the folder of the wheel, and allow it to run:
+On Linux x86-64 or a Mac with Apple silicon, copy these three lines:
 
 ```sh
-chmod u+x ./l                                                                   # Make L executable
+git clone https://github.com/l-labs/l-sdk.git && l-sdk/install.sh --lpy --yes
+~/l/python/bin/python -c 'from lpy import l; print(l("1+1"))'
+printf '%s\n' '\l p.q' 'show .p.eval "1+1"' '\\' | ~/l/bin/l -q
 ```
 
-macOS doesn't start a program that a browser has downloaded. Take the
-browser's mark off `l`, once:
+The first puts the newest release of L into `~/l`, with a Python that has lPy. It
+picks the files for your processor and your Python, and ends in `L is ready`. In
+the second Python calls L, in the third L calls Python. Each prints `2`.
 
-```sh
-xattr -d com.apple.quarantine ./l                                               # macOS, after a download with a browser
-```
+- While this repository is private, sign in once before it, with
+  [gh](https://cli.github.com): `gh auth login`.
+- If no Python from 3.10 to 3.14 here will do, the installer brings one, inside
+  `~/l`. It uses no `sudo` and changes nothing else but your shell file.
+- Later: `l-sdk/install.sh --update --yes` for a newer release,
+  `l-sdk/install.sh --uninstall --yes` to take all of it away.
+- The plugins and all else as well: `l-sdk/install.sh --yes --without none`.
+- NumPy, pandas, Polars and PyArrow come with
+  `l-sdk/install.sh --update --yes --python-packages`.
 
-`No such xattr` means that the file had no mark.
-
-All commands of this page run in that folder.
+For an environment of your own add `--venv FOLDER`, or go on below by hand.
+[README.md](README.md) says what the two sides can do.
 
 ## Contents
 
@@ -36,21 +38,25 @@ All commands of this page run in that folder.
 
 ## Choose the wheel
 
-lPy comes compiled, in a wheel of the
-[release](https://github.com/l-labs/l-sdk/releases). There is nothing to build.
-Take the file for your platform and your Python version:
+lPy comes compiled, in a wheel of the [newest release](https://github.com/l-labs/l-sdk/releases/latest).
+There is nothing to build. On 28 December 2026 that was
+[lv4-beta-20261228-1](https://github.com/l-labs/l-sdk/releases/tag/lv4-beta-20261228-1):
 
-| Platform | File |
-| --- | --- |
-| Linux x86-64, glibc 2.28 or newer | `l_native-VERSION-1lpy-cpXY-cpXY-manylinux_2_28_x86_64.whl` |
-| Apple silicon, macOS 13 or newer | `l_native-VERSION-1lpy-cpXY-cpXY-macosx_13_0_arm64.whl` |
+| Python | Linux x86-64, glibc 2.28 or newer | Apple silicon, macOS 13 or newer |
+| --- | --- | --- |
+| 3.10 | [cp310](https://github.com/l-labs/l-sdk/releases/download/lv4-beta-20261228-1/l_native-2026.12.28.1-1lpy-cp310-cp310-manylinux_2_28_x86_64.whl) | [cp310](https://github.com/l-labs/l-sdk/releases/download/lv4-beta-20261228-1/l_native-2026.12.28.1-1lpy-cp310-cp310-macosx_13_0_arm64.whl) |
+| 3.11 | [cp311](https://github.com/l-labs/l-sdk/releases/download/lv4-beta-20261228-1/l_native-2026.12.28.1-1lpy-cp311-cp311-manylinux_2_28_x86_64.whl) | [cp311](https://github.com/l-labs/l-sdk/releases/download/lv4-beta-20261228-1/l_native-2026.12.28.1-1lpy-cp311-cp311-macosx_13_0_arm64.whl) |
+| 3.12 | [cp312](https://github.com/l-labs/l-sdk/releases/download/lv4-beta-20261228-1/l_native-2026.12.28.1-1lpy-cp312-cp312-manylinux_2_28_x86_64.whl) | [cp312](https://github.com/l-labs/l-sdk/releases/download/lv4-beta-20261228-1/l_native-2026.12.28.1-1lpy-cp312-cp312-macosx_13_0_arm64.whl) |
+| 3.13 | [cp313](https://github.com/l-labs/l-sdk/releases/download/lv4-beta-20261228-1/l_native-2026.12.28.1-1lpy-cp313-cp313-manylinux_2_28_x86_64.whl) | [cp313](https://github.com/l-labs/l-sdk/releases/download/lv4-beta-20261228-1/l_native-2026.12.28.1-1lpy-cp313-cp313-macosx_13_0_arm64.whl) |
+| 3.14 | [cp314](https://github.com/l-labs/l-sdk/releases/download/lv4-beta-20261228-1/l_native-2026.12.28.1-1lpy-cp314-cp314-manylinux_2_28_x86_64.whl) | [cp314](https://github.com/l-labs/l-sdk/releases/download/lv4-beta-20261228-1/l_native-2026.12.28.1-1lpy-cp314-cp314-macosx_13_0_arm64.whl) |
 
-`XY` is `310`, `311`, `312`, `313` or `314`, for CPython 3.10 to 3.14. This
-prints yours:
-
-```sh
-python3 -c 'import sys; print("cp%d%d" % sys.version_info[:2])'                 # Such as cp312
-```
+Python calls L with the wheel alone. For calls from L to Python take the L
+executable of the same release too, [the one for your
+processor](../../../README.md#choose-your-setup). Save it as `l` in the folder of the
+wheel, and type `chmod u+x ./l`. A browser on a Mac marks its downloads, and macOS
+doesn't start them: `xattr -d com.apple.quarantine ./l` takes the mark off.
+All commands below run in that folder. In zsh, the shell of a Mac, type
+`setopt interactive_comments` first, for the comments in them.
 
 There is no wheel for free-threaded Python (`python3.14t`), for PyPy or for
 musl Linux such as Alpine. With a free-threaded Python the load ends in

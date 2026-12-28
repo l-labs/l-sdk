@@ -3,6 +3,11 @@
 Get a wheel, install it and run a first program. You need CPython 3.10 or later
 with `venv` and `pip`. [README.md](README.md) then shows queries and conversions.
 
+The quick way: [one line](../../README.md#quick-start) installs L and makes
+`~/l/python/bin/python`, a Python that has `l` and [lPy](lpy/SETUP.md) and needs no
+settings. `~/l/wheels` has all three wheels for other environments. The rest of
+this page does it by hand.
+
 ## Contents
 
 - [1. Get the wheels](#1-get-the-wheels)

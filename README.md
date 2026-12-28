@@ -5,6 +5,24 @@ in-memory column database that runs code in the languages q and k. Use C, Rust
 or Python to query a running L server over interprocess communication (IPC) or
 embed L in your application.
 
+## Quick start
+
+On Linux or a Mac with Apple silicon, copy this line:
+
+```bash
+git clone https://github.com/l-labs/l-sdk.git && l-sdk/install.sh --yes
+```
+
+It puts the newest release of L with its libraries, plugins, examples and Python
+into `~/l`, usually in less than a minute, and ends in `L is ready`. Open a new
+terminal, type `l`, then `1+1`. Only L and Python: [lPy](ffi/python/lpy/SETUP.md).
+More: [Install everything](#install-everything).
+
+While this repository is private, sign in once before it, with
+[gh](https://cli.github.com): `gh auth login`.
+
+## About LSDk
+
 > *NOTE* LSDk uses either the IPC library (`libl`) or, for Enterprise customers, the
 > embedded L library (`libembedl`). Both libraries share a single ABI. LSDk is
 > intentionally **verbose** to encourage agentic consumers. In fact, LSDk was largely
@@ -22,6 +40,8 @@ Choose one library per program. The embedded library also supports IPC.
 
 ## Contents
 
+- [Quick start](#quick-start)
+- [About LSDk](#about-lsdk)
 - [Documentation](#documentation)
 - [Choose your setup](#choose-your-setup)
 - [Install everything](#install-everything)
@@ -110,16 +130,20 @@ expired: take a newer release. A process that already runs isn't stopped.
 
 ## Install everything
 
-`install.sh` puts L, the SDK, the plugins, the examples and Python with lPy into
-one folder, `~/l`, and lets your shell find them. It asks first, shows what will
-change, and asks once more. It uses no `sudo` and installs no system package. It
-downloads the files of the release with `curl` or `wget` and checks their sums:
+[Quick start](#quick-start) has the one line. `install.sh` puts L, the SDK, the
+plugins, the examples and Python with lPy into one folder, `~/l`, and lets your
+shell find them. It says what it will change, uses no `sudo` and installs no
+system package. It downloads the files of the release and checks their sums.
 
-```bash
-git clone https://github.com/l-labs/l-sdk.git                                   # A checkout has the examples and the tests
-cd l-sdk && ./install.sh                                                        # Add --yes to take every default
-./install.sh --check                                                            # Test every language, plugin and feedhandler of it
-```
+| Type | To |
+| --- | --- |
+| `l-sdk/install.sh --yes` | Install, or repair, without a question |
+| `l-sdk/install.sh --check` | Test every language, plugin and feedhandler |
+| `l-sdk/install.sh --update --yes` | Get the newest release |
+| `l-sdk/install.sh --uninstall --yes` | Take all of it away |
+
+Without `--yes` the script asks for the place and for your shell file, shows what
+will change, and asks once more.
 
 `--check` prints a line for each test. What needs a program or a package that isn't
 here is `not run`, with the reason, and never counts as passed. This is from a
@@ -137,10 +161,9 @@ not run  C examples             there is no make here
 installed.sh: 28 passed, 0 failed, 51 not run
 ```
 
-Later, `./install.sh --update` brings a newer release and keeps your files, and
-`./install.sh --uninstall` removes what it wrote and nothing else, but for empty
-folders of yours inside its own. If a run is broken off, start it again, one at a
-time. It changes your shell file only by its own block of three lines; if you
+An update keeps your files, and `--uninstall` removes what the script wrote and
+nothing else, but for empty folders of yours inside its own. If a run is broken
+off, start it again, one at a time. It changes your shell file only by its own block of three lines; if you
 have edited that block, it says so, leaves the file alone and ends with status 1.
 
 - **Without a network:** download the files of one release with their
@@ -148,26 +171,32 @@ have edited that block, it says so, leaves the file alone and ends with status 1
   well it names the files that are still missing.
 - **Another place:** `--dir FOLDER`. Its path can't have a blank: that is a rule of
   this installer, since L's `\l` command ends a path there.
-- **Python:** if `uv` is on your PATH it makes the environment in `~/l/python`,
-  else `venv` and `pip` do. `--python=pip` or `--python=uv` chooses, `--venv FOLDER`
-  uses an environment of yours, and `--python=none` leaves Python out.
-  To load Python into L with `\l p.q`, L needs Python's shared library. Debian and
-  Ubuntu have it in a package of its own, such as `libpython3.13`; `install.sh`
-  names the package if it is missing.
-  If the environment can't be made, L and all else is there without it. Then name
-  another Python with `--python-program`, or take `--python=uv`.
-- **`--yes`** answers every question with its default: the shell file is written,
-  and on a Mac the browser's download mark is taken off the copies. `uv` is
-  downloaded, by its own installer, only after a yes that you type.
+- **Only L and Python:** `--lpy` leaves out the plugins and the VS Code extension,
+  and fails if there is no Python: see [lPy](ffi/python/lpy/SETUP.md).
+- **Python:** the script takes the first Python from 3.10 to 3.14 that can make an
+  environment and that L can load, and makes `~/l/python` from it, with `uv` if
+  that is on your PATH. If there is none, it downloads a fixed version of
+  [uv](https://github.com/astral-sh/uv), checks its sum, and lets it bring
+  Python 3.13: both stay in `~/l`, and the plan names them. With `--from` nothing
+  is downloaded.
+  `--python-program` names a Python, `--python=pip` or `--python=uv` what makes the
+  environment, `--venv FOLDER` an environment of yours, and `--python=none` leaves
+  Python out. If you name one that won't do, the script says why and ends with a
+  status other than 0.
+- **NumPy, pandas, Polars and PyArrow** come with `--python-packages`.
+- **On a Mac** `--yes` takes the browser's download mark off the copies of files
+  that you give with `--from`.
 - **Help for editors and assistants:** the skills and the q language server are in
   `~/l/agent`: see [below](#help-for-editors-and-assistants).
-- **Fewer pieces, other variables:** `./install.sh --help` lists every option.
+- **Fewer pieces, other variables:** `l-sdk/install.sh --help` lists every option.
 
 To set up only one piece by hand, go on with the next section.
 
 ## Set up
 
-You need Bash, Git and tar. Use a new directory whose path has no spaces or
+You need Bash, Git and tar. In zsh, the shell of a Mac, type
+`setopt interactive_comments` first: else it takes the comments in these blocks
+for words of the command. Use a new directory whose path has no spaces or
 commas. The tag is the name of the release you chose, as its page shows it:
 the source has to match the downloads. Type this line with your tag:
 
@@ -283,9 +312,8 @@ without losing or doubling a row, and print their rate.
 ## lPy
 
 [lPy](ffi/python/lpy/README.md) lets L and Python call each other's
-functions in one process. Its wheel carries `libembedl`, so it needs no
-SDK archive. [Install it](ffi/python/lpy/SETUP.md) and make a call each way.
-lPy is for everyone. Its wheel carries `libembedl` for lPy's own use only.
+functions in one process. [Two lines](ffi/python/lpy/SETUP.md) install it and make
+a call. lPy is for everyone. Its wheel carries `libembedl` for lPy's own use only.
 
 ## Plugins
 

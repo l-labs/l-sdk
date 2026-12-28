@@ -16,5 +16,7 @@ case "$1 $2" in                                                                 
     exec "$UV_PIP" -m pip --python "$p" install -q "$@" ;;                      # pip works from outside
   "pip uninstall") [ "$3 $5" = "-q --python" ] || exit 9                        # one package
     exec "$UV_PIP" -m pip --python "$6" uninstall -q -y "$4" ;;                 # uv doesn't ask either
+  "python install") ;;                                                          # it would download one
+  "python find") echo "$UV_PY" ;;                                               # the one that stands in for it
   *) exit 9 ;;                                                                  # a mistake in install.sh
 esac                                                                            # exec doesn't come back

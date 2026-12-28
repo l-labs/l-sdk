@@ -3,7 +3,8 @@
 #    python3 tests/install.py [--sh SHELL] [--uv PROGRAM] [NAME..]
 #
 # Nothing outside a temporary folder is written, and nothing is downloaded: curl,
-# wget, gh and uv are stand-ins from the folder stand-in. --uv PROGRAM takes a real uv.
+# wget, gh and uv are stand-ins from the folder stand-in. --uv PROGRAM takes a real
+# uv. Only page looks at GitHub: does lPy's SETUP.md name the newest release.
 # NAME runs only the test of that name. The tests of the real pieces are in
 # installed.sh.
 import argparse, glob, hashlib, io, os, platform, pty, re, shutil               # all of these are Python's own
@@ -24,7 +25,9 @@ RC = ".bash_profile" if MAC else ".bashrc"                                      
 BLOCK = "# >>> L >>>"                                                           # its first line
 MARK = "made by install.sh of LSDk"                                             # in its own two folders
 LD = [] if MAC else [""]                                                        # the answer about LD_LIBRARY_PATH
-GOOD = 'echo "answers $(grep -c "r+:4950" "$1")"'                               # as install.sh wants it
+ANSWER = 'echo "answers $(grep -c "r+:4950" "$1")"'                             # as install.sh wants it
+GOOD = 'grep -o "both ways" "$1"; ' + ANSWER                                    # and this if it loads p.q
+LPY = "def l(x):\n    return eval(x)\n"                                         # lPy is asked for 1+1
 NOPY = ["--python=none"]                                                        # most tests are faster without one
 
 
@@ -97,7 +100,7 @@ def release(path, v, body=GOOD, without=(), jit=False):                         
         archive("%s/l-%s-%s-%s.tar.gz" % (path, x, v, PLAT), {                  # for one platform
             "libl_%s.so" % x: x + v, q: "/ %s\n" % v, "plan.q": "/ plan\n",     # what the installer takes
             "LICENSE": "free", "README.md": "not taken"})                       # and what it leaves
-    f = {"l/__init__.py": "v = %r\n" % v, "lpy/__init__.py": "",                # both have to import
+    f = {"l/__init__.py": "v = %r\n" % v, "lpy/__init__.py": LPY,               # both have to answer
          "lpy/_lib/p.q": "/ p %s\n" % v}                                        # what p.q of the place loads
     w = "%s/l_native-%s-" % (path, v)                                           # two kinds of l-native
     wheel(w + "1lpy-%s-%s-%s.whl" % (CP, CP, TAG), "l-native", f)               # with lPy, for this Python
@@ -132,6 +135,7 @@ class Box:                                                                      
                     "PATH": self.bin + ":/usr/bin:/bin:/usr/sbin",              # stand-ins come first
                     "TMPDIR": top + "/tmp", "RUSTUP_HOME": top + "/none"}       # so no rustup starts
         self.py = ["--python=pip", "--python-program", PYTHON]                  # the environments' Python
+        self.script = SCRIPT                                                    # fetch_uv has another
         self.rel("1"), self.rel("2")                                            # two releases
 
     def rel(self, v, name=None, **how):                                         # make a release
@@ -140,8 +144,9 @@ class Box:                                                                      
     def dir(self, name):                                                        # where it is
         return "%s/rel %s" % (self.top, name)                                   # --from may have a blank
 
-    def run(self, *args, script=SCRIPT, **env):                                 # install.sh without a terminal
-        p = subprocess.run([self.sh, script, *args], cwd=self.top,              # not in the checkout
+    def run(self, *args, script=None, **env):                                   # install.sh without a terminal
+        p = subprocess.run([self.sh, script or self.script, *args],
+                           cwd=self.top,                                        # not in the checkout
                            env=dict(self.env, **env), text=True,                # variables of this call
                            stdin=subprocess.DEVNULL, timeout=300,               # no answers
                            stdout=subprocess.PIPE, stderr=subprocess.STDOUT)    # in the order of writing
@@ -162,7 +167,7 @@ class Box:                                                                      
         pid, fd = pty.fork()                                                    # the child has a terminal of its own
         if pid == 0:                                                            # which install.sh can ask at
             os.chdir(self.top)                                                  # as in run
-            os.execve(self.sh, [self.sh, SCRIPT, *args], self.env)              # it doesn't come back
+            os.execve(self.sh, [self.sh, self.script, *args], self.env)         # it doesn't come back
         out, left = b"", list(answers)                                          # answers in their order
         while True:                                                             # until the terminal closes
             try:                                                                # Linux ends with an error
@@ -233,7 +238,6 @@ def t_fresh(b):                                                                 
     assert not lost, lost                                                       # all of them came
     assert t["agent/ffi/c/l.h"] == t["include/l.h"]                             # clangd shows the l.h of this release
     assert "agent/dbg/lsp/lsp.q" in t and "agent/dbg/lsp/names.txt" in t        # the q server, and what it reads
-    assert p + "/agent/dbg/lsp/README.md" in b.out, b.out                       # an editor's way to q
     b.tidy()                                                                    # and no leftovers
 
 
@@ -517,23 +521,23 @@ def t_env(b):                                                                   
 
 
 def t_ask(b):                                                                   # at a terminal
-    a = ["--python-program", PYTHON]                                            # no other Python is looked for
-    d = ["", b.dir("1"), "", "pip", "", "", "", ""] + LD + [""]                 # mostly the return key
-    assert b.talk(d + ["n"], *a) == 0, b.out                                    # no at the last question
-    assert "Nothing was changed." in b.out and not os.listdir(b.home), b.out    # and it is true
-    assert b.talk(d + [""], *a) == 0 and not os.listdir(b.home)                 # the return key is a no there
-    n = ["", b.dir("1"), "n", "none", "n", "maybe", "n", "y"] + LD              # other answers, one unclear
-    assert b.talk(n + ["~/my rc", "y"]) == 0, b.out                             # a file with a blank
+    a = ["--from", b.dir("1"), "--python-program", PYTHON]                      # no other Python is looked for
+    for end in "n", "":                                                         # the return key is a no there
+        assert b.talk(["", "", end], *a) == 0, b.out                            # the place, the shell file, and the last question
+        assert "Nothing was changed." in b.out and not os.listdir(b.home), b.out# and it is true
+    n = [*a[:2], *NOPY, "--without=sql", "--no-set=PATH"]                       # what else can be chosen
+    assert b.talk(["", "~/my rc", "maybe", "y"], *n) == 0, b.out                # a file with a blank, and an unclear answer
     t = b.tree()                                                                # what came of it
     assert "sql.q" not in t and "p.q" not in t, sorted(t)                       # no SQL, no Python
-    assert b"PKG_CONFIG_PATH" in t["env.sh"], t["env.sh"]                       # yes to this one
-    assert b"LHOME" not in t["env.sh"] and b"bin" not in t["env.sh"]            # no to these two
+    assert b"PKG_CONFIG_PATH" in t["env.sh"], t["env.sh"]                       # one of the usual ones
+    assert b"bin" not in t["env.sh"], t["env.sh"]                               # but not this
+    assert b.out.endswith("type  %s/bin/l\n" % b.place), b.out                  # so L is started by its path
     assert "Please type y or n." in b.out, b.out                                # after "maybe"
     assert BLOCK in get(b.home + "/my rc")                                      # the answer's file
     assert b.talk(["y"], "--uninstall") == 0 and not os.path.exists(b.place)    # it asks once
-    x = [b.home + "/a b", b.home + "/ok", b.dir("1"), "", "none"]               # a place that can't be
-    b.talk(x + ["", ""] + LD + ["", "n"])                                       # is asked again; LHOME isn't
-    assert "can't have a blank" in b.out and "isn't ~/l" in b.out, b.out        # and it says why
+    x = [b.home + "/a b", b.home + "/ok", "", "n"]                              # a place that can't be
+    b.talk(x, *n, "--no-set=PKG_CONFIG_PATH")                                   # is asked again
+    assert "can't have a blank" in b.out and "for LHOME\n" in b.out, b.out      # and L has to be told of another place
     b.no(2, "no terminal to ask at", "--from", b.dir("1"))                      # without one: --yes, or nothing
     b.no(2, "no terminal to ask at", "--uninstall")                             # for every job
 
@@ -654,13 +658,16 @@ def t_packages(b):                                                              
 
 def t_no_lib(b):                                                                # a Python that L can't open
     text = "'.. python: P has no shared library: install libpython3"            # L's own words, with its time before them
-    b.rel("3", body="echo \"%s\"; %s" % (text, GOOD))                           # this L says it at every start
+    b.rel("3", body="echo \"%s\"; %s" % (text, ANSWER))                         # this L says it at every start
     b.yes("3", *NOPY)                                                           # no Python is wanted
     assert "shared library" not in b.out, b.out                                 # so nothing is lacking
-    b.yes("3", "--without=vscode", *b.py)                                       # now with it
-    assert "l p.q     P has no shared library" in b.out, b.out                  # the user is told, and what to install
-    b.yes("1", *b.py)                                                           # an L that is content
-    assert "p.q  " not in b.out, b.out                                          # says nothing
+    a = ["--yes", "--without=vscode", *b.py, "--from"]                          # now Python was asked for
+    b.no(1, "L can't call Python: P has no shared library", *a, b.dir("3"))     # the user is told, and what to install
+    assert b.out.split("\n")[-2].startswith("L is here, but"), b.out            # and not that all is well
+    b.ok("--update", *a[:1], "--from", b.dir("3"))                              # nobody asked for it now
+    assert "NOTE     L can't call" in b.out, b.out                              # but it is said
+    b.ok(*a, b.dir("1"))                                                        # an L that is content
+    assert "NOTE" not in b.out and "L calls Python" in b.out, b.out             # says so
 
 
 def with_uv(b):                                                                 # put uv on the PATH of B
@@ -691,32 +698,92 @@ def t_uv(b):                                                                    
     b.ok("--uninstall", "--yes", **e)                                           # both ways' files
     assert not os.path.exists(b.place), b.out                                   # are known
     b.env.update(e)                                                             # now at a terminal
-    b.talk(["", b.dir("1")] + [""] * 6 + LD + ["", "n"], *a)                    # mostly the return key
-    assert "uv is here" in b.out and ", with uv" in b.out, b.out                # that takes uv
+    b.talk(["", "", "n"], "--from", b.dir("1"), *a)                             # the place, the shell file, and no
+    assert ", with uv" in b.out, b.out                                          # that takes uv
 
 
-def t_no_uv(b):                                                                 # uv is wanted, but isn't here
-    a = ["--from", b.dir("1"), "--python-program", PYTHON]                      # nothing else is open
-    b.no(2, "no uv here", "--yes", *a, "--python=uv")                           # --yes downloads nothing
-    q = ["", "", "uv", "n"]                                                     # place, SQL, uv, and no
-    assert b.talk(q, *a) == 2 and "no uv here" in b.out, b.out                  # so it ends
-    assert "https://astral.sh/uv/install.sh" in b.out, b.out                    # the address was shown
-    q = ["", "", "uv", "y", "", "", "", ""] + LD + ["", "n"]                    # now yes, but no at the end
-    assert b.talk(q, *a) == 0 and "download uv from" in b.out, b.out            # it is in the plan
-    assert not os.listdir(b.home)                                               # and wasn't started
-    put(b.bin + "/curl", '#!/bin/sh\necho "$*" >> "$HOME/../curl.log"\n'        # stands in for the network
-        'echo \'cp "$HOME/../uv" "$UV_UNMANAGED_INSTALL/uv"\'\n', 0o755)        # and for uv's installer
-    b.env.update(with_uv(b))                                                    # the uv that it brings
-    os.rename(b.bin + "/uv", b.top + "/uv")                                     # not on the PATH yet
-    q[-1] = "y"                                                                 # and go
-    assert b.talk(q, *a) == 0, b.out                                            # it came, and did its work
-    assert get(b.top + "/curl.log").strip().endswith("/uv/install.sh")          # from that address
-    assert os.path.exists(b.place + "/uv/uv"), b.out                            # into the place
+def no_pythons(b):                                                              # no Python by any of the names that are looked for
+    n = ["python3"] + ["python3.%d" % i for i in range(10, 15)]                 # all of them
+    for x in n:                                                                 # none works
+        put(b.bin + "/" + x, "#!/bin/sh\nexit 1\n", 0o755)                      # found before the system's
+    return n                                                                    # so that the test can take them away
+
+
+def t_fetch_uv(b):                                                              # no Python here will do, so uv comes and brings one
+    from_dir = ["--yes", "--from", b.dir("1")]                                  # no network is used then
+    b.no(2, "no uv here", *from_dir, "--python=uv")                             # and where a Python would do, uv isn't fetched
+    top, e = b.top + "/uv-x", with_uv(b)                                        # no real one, whatever --uv says
+    stand_in(top + "/uv", "uv"), os.remove(b.bin + "/uv")                       # it isn't on the PATH
+    if b.uv:                                                                    # with_uv has made less then
+        raise Skip("this one has its own uv")                                   # its download has a sum of its own
+    github(b), no_pythons(b), b.env.update(e, UV_PY=PYTHON)                     # a network, and no Python
+    subprocess.check_call(["tar", "-czf", b.gh + ".uv", "-C", b.top, "uv-x"])   # as uv's releases have it
+    with open(b.gh + ".uv", "rb") as f:                                         # the sum that install.sh has to know
+        own = hashlib.sha256(f.read()).hexdigest()                              # of this file
+    text = re.sub("(?m)^(UV_...)=[0-9a-f]{64}$", r"\1=" + own, get(SCRIPT))     # in place of the real two
+    assert text.count(own) == 2, "UV_MAC and UV_LIN"                            # both were there
+    b.script = b.top + "/co/install.sh"                                         # in a checkout that is this one but for that
+    v = "minor=%d.%d" % sys.version_info[:2]                                    # which Python uv brings
+    put(b.script, text.replace("minor=3.13", v))                                # the made-up wheels are for this Python
+    for x in os.listdir(HERE):                                                  # all else
+        if x != "install.sh":                                                   # by links
+            os.symlink(HERE + "/" + x, b.top + "/co/" + x)                      # only read
+    b.no(2, "no Python for L: ", *from_dir, "--lpy")                            # Python was asked for, and there is no network
+    b.ok(*from_dir), shutil.rmtree(b.place)                                     # else L goes on without, as before
+    assert "L has no Python: " in b.out and "leave out python" in b.out, b.out  # and says so
+    os.remove(b.home + "/" + RC)                                                # as new
+    b.no(2, "no Python for L: ", "--yes", "--python=pip")                       # no uv for who wants pip
+    os.rename(b.gh + ".uv", b.top + "/good"), put(b.gh + ".uv", "other")        # another file comes
+    b.no(1, "uv is damaged", "--yes")                                           # which is never unpacked
+    os.replace(b.top + "/good", b.gh + ".uv")                                   # now the right one
+    b.ok("--dry-run")                                                           # the plan
+    for x in "no Python here will do", "download uv ", "download Python ":      # each step is named
+        assert x in b.out, b.out                                                # with its reason
+    assert not os.listdir(b.home), os.listdir(b.home)                           # nothing came so far
+    assert b.talk(["", "n", "", "n"]) == 0 and "download uv" not in b.out, b.out# it asks where it can
+    b.ok("--yes")                                                               # and now all of it
+    assert os.path.exists(b.place + "/uv/uv") and "L is ready" in b.out, b.out  # in the place
     r = [b.place + "/python/bin/python", "-c", "import l, lpy"]                 # the environment
     assert subprocess.call(r) == 0                                              # works
-    b.ok("--update", "--yes", "--from", b.dir("2"))                             # finds that uv again
+    assert os.listdir(b.home) == ["l", RC] or os.listdir(b.home) == [RC, "l"]   # nothing beside it
+    b.ok("--update", "--yes")                                                   # finds that uv again
     b.ok("--uninstall", "--yes")                                                # which is ours
     assert not os.path.exists(b.place), b.out                                   # so it goes
+
+
+def t_lpy(b):                                                                   # only L, the SDK and Python
+    b.no(2, "--lpy needs Python", "--lpy", "--yes", *NOPY)                      # it can't be without
+    b.yes("1", "--lpy", *b.py)                                                  # the quick start of its page
+    t, line = b.tree(), b.out.split("\n")                                       # what came, and what was said
+    assert "p.q" in t and "lib/libl.so" in t and "include/l.h" in t, sorted(t)  # these
+    lost = [x for x in t if re.search("sql|parquet|clickhouse|vscode", x)]      # and nothing of the others
+    assert not [x for x in lost if x[:6] != "agent/"], lost                     # but for their skills
+    assert "  checked  Python calls L, and L calls Python" in line, b.out       # both were tried
+    assert re.fullmatch("L is ready: .* type  l", line[-2]), b.out              # the last line, with what to type
+    assert len(line) < 16, b.out                                                # short
+    b.yes("1", "--without=none")                                                # later all the rest
+    assert "q/pq.q" in b.tree() and "leave out none" in b.out, b.out            # is there
+
+
+def t_page(b):                                                                  # the page of lPy names the newest release and its files
+    text = get(HERE + "/ffi/python/lpy/SETUP.md")                               # all its links
+    at = "https://github.com/l-labs/l-sdk/releases/"                            # begin like this
+    tags = set(re.findall(re.escape(at) + r"(?:tag|download)/([^/)]+)", text))  # one release
+    assert len(tags) == 1, tags                                                 # and no other
+    tag = tags.pop()                                                            # this one is looked for with the user's own settings
+    c = "u=$(curl -fsSIL -o /dev/null -w '%%{url_effective}' %slatest) && " % at# if everybody may read it
+    c += "echo ${u##*/} && curl -fsSL %sdownload/${u##*/}/SHA256SUMS.txt" % at  # its name, and its files
+    g = "gh release view -R l-labs/l-sdk --json tagName,assets -q "             # or with a sign-in
+    g += "'.tagName, (.assets[] | \"- \" + .name)'"                             # in the same form
+    p = subprocess.run("{ %s; } || %s" % (c, g), shell=True, text=True,         # a network is needed
+                       capture_output=True)                                     # its words are for the reader
+    if p.returncode or not p.stdout.strip():                                    # no network, or no sign-in
+        raise Skip("no release can be read here")                               # never a pass
+    line = p.stdout.split("\n")                                                 # the tag, then the files
+    assert line[0] == tag, "%s is newer than the page's %s" % (line[0], tag)    # so the page is old
+    have = {x.split()[-1].lstrip("*") for x in line[1:] if x.split()}           # the files' names
+    want = set(re.findall("/releases/download/[^/]+/([^)]+)", text))            # those that the page links
+    assert len(want) > 9 and not want - have, want - have                       # all are there
 
 
 def t_venv(b):                                                                  # an environment of the user
@@ -755,10 +822,10 @@ def t_pythons(b):                                                               
         b.no(2, text, *a, b.bin + "/py")                                        # named by the user: an error
     fake("3.12", "exit 1")                                                      # as Debian packs it
     b.no(2, "sudo apt install python3.12-venv", *a, b.bin + "/py")              # the package's name
-    n = ["python3"] + ["python3.%d" % i for i in range(10, 15)]                 # all that are looked for
-    for x in n:                                                                 # none of them works
-        put(b.bin + "/" + x, "#!/bin/sh\nexit 1\n", 0o755)                      # found before the system's
-    b.yes("1", "--python=pip")                                                  # not named: L goes on without
+    n = no_pythons(b)                                                           # none works
+    b.no(2, "doesn't run", "--yes", "--python=pip", "--from", b.dir("1"))       # asked for: an error
+    assert not os.path.exists(b.place), b.out                                   # before anything is written
+    b.yes("1")                                                                  # not asked for: L goes on without
     assert "leave out python" in b.out and "doesn't run" in b.out, b.out        # and says why
     for x in n:                                                                 # now there is one
         os.remove(b.bin + "/" + x)                                              # this test's own

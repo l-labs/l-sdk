@@ -1,8 +1,9 @@
 #!/bin/sh
 # install.sh: put L, its libraries, its plugins and its Python into one folder.
 #
-#   ./install.sh                  ask, show what will change, ask once more
-#   ./install.sh --yes            ask nothing and take the defaults
+#   ./install.sh --yes            everything, without a question
+#   ./install.sh --lpy --yes      only L and Python
+#   ./install.sh                  two questions, then what will change, and a yes
 #   ./install.sh --help           every option
 #
 # The folder is ~/l, where L itself looks when nothing is set. Nothing outside
@@ -19,7 +20,9 @@
 set -u                                                                          # a name that is not set is a mistake here
 umask 022                                                                       # others may read the place, not write to it
 REPO=l-labs/l-sdk                                                               # where the releases are
-UV_FROM=https://astral.sh/uv/install.sh                                         # uv's own installer, run only after a yes
+UV=0.14.0                                                                       # the uv that is fetched if no Python here will do, and the sums of its two files
+UV_MAC=9f29a3f22aff771cb5695eb5e3f77e359177e6d09ea0278b0aa3928ec6b63fb1
+UV_LIN=faea6f7a44be208b108a0356a889cad02491e558920276c8622cf8c9d2caca08
 PARTS="parquet clickhouse sql python vscode"                                    # what --without can leave out
 VARS="PATH LHOME PKG_CONFIG_PATH LD_LIBRARY_PATH"                               # what --set and --no-set can name
 VALUED="--dir --from --release --cpu --without --python --venv"                 # the options that take a value...
@@ -33,7 +36,7 @@ NL=$(printf '\n.') NL=${NL%.}                                                   
 unset PYTHONHOME PYTHONPATH LHOME QINIT L_PQ_LIB L_CH_LIB L_SQL_LIB CDPATH      # the user's settings would hide a fault
 
 say() { printf '%s\n' "$*"; }                                                   # one line for the reader
-die() { printf 'install.sh: %s\n' "$1" >&2; exit "${2:-1}"; }                   # one line on standard error, and the end
+die() { printf '%sinstall.sh: %s\n' "$eol" "$1" >&2; exit "${2:-1}"; }          # one line on standard error, and the end
 full() { die "can't write to $new: is the disk full? Nothing was changed"; }    # any failed copy before the swap
 lnk() { ln -s "$1" "$2" || full; }                                              # lnk TARGET PATH: a missing link would show only later
 have() { command -v "$1" > /dev/null 2>&1; }                                    # is there such a program
@@ -48,11 +51,14 @@ usage() {                                                                       
   say "  --from DIR        the downloaded files; no network is used"            # with their SHA256SUMS.txt
   say "  --release TAG     the release to download"                             # else this checkout's, else the newest
   say "  --cpu BUILD       lin-avx2, lin-avx512, oxi-avx512 or mac-arm64"       # else the one for this processor
-  say "  --without A,B     leave out: $PARTS"                                   # any of these names
+  say "  --lpy             only L, the SDK and Python with lPy"                 # fails if there is no Python
+  say "  --without A,B     leave out: $PARTS, or none"                          # any of these names; none forgets the last time
   say "  --python HOW      uv, pip or none: what makes L's own environment"     # none is --without python
+  say "                    if no Python here will do, uv $UV is fetched from"   # see find_python
+  say "                    github.com/astral-sh/uv and brings one, all in the place"
   say "  --venv DIR        use this environment of yours, and make none"        # never the system's Python
   say "  --python-program PROGRAM   the Python to make it from"                 # else python3, or a newer name
-  say "  --python-packages also $MODULES, from pypi.org"                        # never without this option or a yes
+  say "  --python-packages also $MODULES, from pypi.org"                        # never without this option
   say "  --set NAME        one of $VARS"                                        # may be given several times
   say "  --no-set NAME     leave that variable alone"                           # also several times
   say "  --shell-file FILE where the variables go, or none"                     # else the file of your shell
@@ -154,6 +160,9 @@ can_python() {                                                                  
     try_venv "$p" || { p=$("$p" -Ic "$q") && try_venv "$p"; } ||                # such as a link to one that uv brought
       { why="$p makes an environment that doesn't run"; return 1; }             # then the next one
   fi                                                                            # now it is known
+  if [ "$shared" ] && [ ! -d "$env" ] && ! "$p" -Ic "$PYLIB"; then              # Debian and Ubuntu pack it apart
+    why="$p has no shared library libpython$m, so L can't call it"; return 1    # the other way would work
+  fi                                                                            # both directions will do
   py=$p minor=$m                                                                # this one
 }                                                                               # status 0
 
@@ -166,15 +175,17 @@ find_python() {                                                                 
     set -- "$env/bin/python" python3 python3.14 python3.13 python3.12           # first the one that an update finds
     set -- "$@" python3.11 python3.10                                           # lPy's oldest
   fi                                                                            # in this order
+  [ "$venv$program" ] || shared=1                                               # a named one is taken without that as well
   for c; do ! can_python "$c" || return 0; done                                 # the first that will do
   [ ! "$venv$program" ] || die "$why" 2                                         # a named one has to work
-  if [ "$pytool" = uv ] && [ ! "$yes" ]; then                                   # uv can bring one: only on a typed yes
-    say "$why"                                                                  # the cause of the question
-    if sure "Let uv download Python 3.13 into the place?" n; then               # from uv's own builds
-      minor=3.13 fetch=1; return 0                                              # it is there later
-    fi                                                                          # then without
-  fi                                                                            # and never by --yes
-  no_py=1 lack="python     for l and lPy: $why"                                 # an update tries again
+  if [ "$pytool$given_tool" = pip1 ]; then false                                # the user wants no uv
+  elif [ "$yes" ]; then [ ! "$from" ]                                           # --from uses no network
+  else say "$why."; sure "Let uv bring Python 3.13 into the place?" n; fi && {  # the cause of the question
+    [ -x "$uv" ] || get_uv=1                                                    # the one that is here goes first
+    pytool=uv minor=3.13 fetch=1; return 0; }                                   # both come after the plan
+  shared=; for c; do ! can_python "$c" || return 0; done                        # one that can call L, at least
+  [ ! "$must" ] || die "no Python for L: $why. Nothing was changed" 2           # it was asked for
+  no_py=1 lack="L has no Python: $why"                                          # an update tries again
 }                                                                               # L and the rest go on
 
 own_env() {                                                                     # is $venv an environment that we may use
@@ -187,32 +198,17 @@ own_env() {                                                                     
   ok_path "$venv"                                                               # L has to load a file from there
 }                                                                               # sets bad
 
-how_python() {                                                                  # sets pytool and venv
+how_python() {                                                                  # sets pytool, and what find_python sets
   uv=$(command -v uv) || uv=$place/uv/uv                                        # the user's, or one of an earlier install
   if [ -x "$uv" ]; then d=uv; else d=pip; fi                                    # uv is the default where it is
-  if [ ! "$pytool$venv$yes" ]; then                                             # no option, and no answer of the last time
-    if [ "$d" = uv ]; then say "Python for L: uv is here ($uv)."                # its line comes first
-      say "  uv    makes an environment in the place"                           # apart from all others
-      say "  pip   the same with python3 -m venv and pip"                       # if the user prefers it
-    else say "Python for L: there is no uv here."                               # then pip's line comes first
-      say "  pip   makes an environment in the place, with python3 -m venv"     # needs nothing new
-      say "  uv    first gets uv from $UV_FROM"                                 # asked once more
-    fi                                                                          # both are offered either way
-    say "  none  leaves Python out"                                             # L is whole without it
-    say "  PATH  uses an environment of yours that is there"                    # it gets the package l-native
-    ask pytool "uv, pip, none or a path?" "$d"                                  # a word, or a folder
-  fi                                                                            # now one of the four
-  case $pytool in                                                               # what was said
-    uv | pip | none) ;;                                                         # a way
-    "") pytool=$d ;;                                                            # --yes, or --venv alone
-    *) venv=$(whole "$pytool") pytool=$d ;;                                     # an environment
-  esac                                                                          # pytool is one of the three
+  [ "$pytool$given_tool" != uv ] || pytool=$d                                   # the last time there may have been one
+  pytool=${pytool:-$d}                                                          # an option, or the answer of the last time
   if [ "$pytool" = none ]; then without="$without python"; return; fi           # just as --without python
   if [ "$venv" ]; then env=$venv; own_env || die "$bad" 2; fi                   # never made here
   if [ "$pytool" = uv ] && [ ! -x "$uv" ]; then                                 # it has to come from somewhere
-    [ "$yes" ] || ! sure "Download uv and run its installer? $UV_FROM" n ||     # no option stands for this yes
-      get_uv=1                                                                  # after the plan
-    [ "$get_uv" ] || die "no uv here: install it first, or use --python=pip" 2  # --yes isn't enough
+    [ ! "$yes" ] && sure "Fetch uv $UV from github.com/astral-sh/uv?" n ||      # with --yes only if no Python will do
+      die "no uv here: install it first, or leave out --python=uv" 2            # that finds a Python, or fetches uv
+    get_uv=1                                                                    # after the plan
   fi                                                                            # uv is there, or will be
   find_python                                                                   # or it is left out, and said
 }                                                                               # nothing was downloaded yet
@@ -253,10 +249,22 @@ names_net() {                                                                   
 
 get_net() {                                                                     # download the chosen files into .new/get
   mkdir "$new/get" || full                                                      # in the place, and gone at the end
-  for f in $chosen SHA256SUMS.txt; do say "  download $f"                       # some take a while; .new goes if one fails
-    load "$f" "$new/get" || die "$f isn't in $tag: nothing was changed"         # its list names it
-  done; from=$new/get                                                           # as if the user had brought them
+  set -- $chosen SHA256SUMS.txt; eol=$NL                                        # an error begins a new line
+  printf '  download %s files ' $#                                              # some take a while
+  for f; do printf .; load "$f" "$new/get" ||                                   # a dot for each; .new goes if one fails
+    die "$f isn't in $tag: nothing was changed"; done                           # its list names it
+  eol=''; echo; from=$new/get                                                   # as if the user had brought them
 }                                                                               # they are checked next
+
+get_uv() {                                                                      # uv from its own release, into $tmp
+  f=uv-x86_64-unknown-linux-musl want=$UV_LIN                                   # this one needs no glibc
+  [ "$os" = lin ] || f=uv-aarch64-apple-darwin want=$UV_MAC                     # the other system
+  a=https://github.com/astral-sh/uv/releases/download/$UV/$f.tar.gz             # of this version
+  or="Or name a Python: --python-program PROGRAM"                               # what else the user can do
+  web "$a" "$tmp/uv.tgz" || die "can't load $a. Nothing was changed. $or"       # with curl or wget
+  is=$(sum_of "$tmp/uv.tgz")                                                    # of what came
+  [ "${is%% *}" = "$want" ] || die "uv is damaged: nothing was changed. $or"    # or it isn't the one that we know
+}                                                                               # not started yet
 
 names_dir() {                                                                   # the same list for a folder
   from=$(whole "$from")                                                         # it may have blanks
@@ -343,6 +351,13 @@ sums() (                                                                        
 )                                                                               # a shell of its own, for the cd
 
 PYVER='import sys;print("%d.%d" % sys.version_info[:2])'                        # a Python's answer is like 3.12
+PYLIB='import os.path as o, sys, sysconfig as s; b = sys.base_prefix'           # where p.q looks for the shared library
+PYLIB="$PYLIB"'; g = lambda *a: [s.get_config_var(x) or "" for x in a]'
+PYLIB="$PYLIB"'; n = g("INSTSONAME", "LDLIBRARY")'                              # what it may be called
+PYLIB="$PYLIB"'; n += [o.basename(x) for x in n]'                               # a framework gives a path
+PYLIB="$PYLIB"'; d = [b + "/lib", b] + g("LIBDIR", "PYTHONFRAMEWORKPREFIX")'
+PYLIB="$PYLIB"'; exit(not any(o.isfile(o.join(x, y)) for x in d if x'
+PYLIB="$PYLIB"' for y in n if y[-2:] != ".a"))'                                 # a static one can't be opened
 SPLIT='{ i = index($0, "  "); s = substr($0, 1, i - 1)'                         # awk: s is the sum of a line...
 SPLIT="$SPLIT"'; f = substr($0, i + 2) }'                                       # ...and f its path
 sort_out() {                                                                    # sort_out LIST NOW ours|theirs: paths of NOW
@@ -622,18 +637,12 @@ make_env() {                                                                    
   rm -f "${notes:?}/making"; return 1                                           # so one that the user makes there isn't taken for ours
 }                                                                               # it holds nothing of the user's yet
 
-fetch_uv() {                                                                    # uv's own installer, into the place
-  mkdir -p "$place/uv" || return 1                                              # nothing goes to ~/.local
-  if have curl; then curl -LsSf $UV_FROM                                        # one of the two is on most systems
-  else wget -qO- $UV_FROM; fi > "$tmp/uv.sh" || return 1                        # whole before it is run
-  UV_UNMANAGED_INSTALL=$place/uv sh "$tmp/uv.sh"                                # it changes no shell file then
-}                                                                               # the status of that installer
-
 make_python() {                                                                 # an environment with l and lPy
   run=$env/bin/python list=$notes/python                                        # its Python; what we wrote in it
   : > "$tmp/was"; [ -e "$list" ] || : > "$list"                                 # what was there; what is ours
-  if [ "$get_uv" ]; then uv=$place/uv/uv; fetch_uv || return 1; fi              # after a typed yes
-  if [ "$fetch" ]; then run_uv python install -q --no-bin $minor || return 1    # also after one
+  if [ "$get_uv" ]; then uv=$place/uv/uv; mkdir -p "$place/uv" &&               # nothing goes to ~/.local
+    tar -xzof "$tmp/uv.tgz" -C "$place/uv" --strip-components=1 || return 1; fi # its sum was right
+  if [ "$fetch" ]; then run_uv python install -q --no-bin $minor || return 1    # uv knows the sums of its Pythons
     py=$(run_uv python find $minor) || return 1; fi                             # where it is now
   if [ ! "$venv" ] && [ -e "$notes/making" ]; then rm -rf "${env:?}"; fi        # half a one, of a run that was broken off
   if [ ! "$venv" ] && [ -d "$env" ]; then                                       # of an earlier install
@@ -649,7 +658,7 @@ make_python() {                                                                 
   re=--force-reinstall; [ "$pytool" = pip ] || re=--reinstall                   # even if the version is the same
   pip_in --no-index --no-deps $re "$place/wheels/$lpy" || return 1              # the old one goes by pip's own list
   [ ! "$modules" ] || pip_in $MODULES ||                                        # from pypi.org, after a yes
-    lack="packages   the download of $MODULES failed: start this again"         # L's Python works without them
+    lack="the download of $MODULES failed: start this again"                    # L's Python works without them
   if [ "$venv" ]; then say "$venv" > "$notes/venv"                              # pip knows what is ours there
   else rm -f "${notes:?}/venv"; sums "$place" python > "$tmp/is"                # after pip
     for f in "$env"/lib/python*/site-packages/l_native-*/RECORD; do             # pip's own list of the package
@@ -664,14 +673,19 @@ make_python() {                                                                 
     awk "$SPLIT $p" "$@" > "$tmp/python"                                        # packages that the user added aren't in it
     [ ! -d "$place/uv" ] || sums "$place" uv >> "$tmp/python"                   # uv and its Python, if they came here
     mv "$tmp/python" "$list"; rm -f "${notes:?}/making"; fi                     # for the next update and the uninstall
-  "$run" -Ic 'import l, lpy'                                                    # both load
+  [ "$("$run" -Ic 'from lpy import l; print(l("1+1"))')" = 2 ]                  # Python calls L
 }                                                                               # p.q names this Python by its own path
-from_l() {                                                                      # can L open that Python as well: \l p.q
-  { loader p.q; say 'exit 0'; } > "$tmp/open.q"                                 # the way of a user
+
+from_l() {                                                                      # can L call that Python as well: \l p.q
+  { loader p.q; say 'if[2~.p.eval"1+1";-1"both ways"];exit 0'; } > "$tmp/a.q"   # the way of a user
   set -- env -i PATH=/usr/bin:/bin HOME="$tmp" LHOME="$place" "$place/bin/l"    # as in try
-  p=$("$@" "$tmp/open.q" -q 2>&1 < /dev/null | sed -n 's/.*python: //p')        # what L says about a Python that it can't use
-  [ ! "$p" ] || no_lib="\\l p.q     $(say "$p" | sed q)"                        # Debian and Ubuntu pack its shared library apart
-}                                                                               # Python itself can load L all the same
+  p=$("$@" "$tmp/a.q" -q 2>&1 < /dev/null)                                      # what L says
+  case $p in *"both ways"*)                                                     # all is well
+    say "  checked  Python calls L, and L calls Python"; return ;; esac         # each has answered 2
+  w=$(say "$p" | sed -n 's/.*python: //p' | sed q)                              # p.q names the package that is missing
+  lack="L can't call Python: ${w:-$(say "$p" | tail -n 1)}"                     # or any other error
+  [ ! "$must" ] || fail=1                                                       # it was asked for
+}                                                                               # Python can call L all the same
 
 # ── the shell file ──────────────────────────────────────────────────────────
 shell_file() {                                                                  # the file that new shells of the user read
@@ -750,29 +764,17 @@ read_answers() {                                                                
 default_of() {                                                                  # default_of VAR: y or n
   if [ "$old_set" ]; then in_list "$1" "$old_set" && say y || say n; return; fi # as the last time
   [ "$1" = LD_LIBRARY_PATH ] && say n || say y                                  # that one would act on every program
-}                                                                               # for sure
-
-why_var() {                                                                     # why_var VAR: a question of one line
-  case $1 in                                                                    # what it is good for
-    PATH) w="so that you can type l" ;;                                         # a shell looks there
-    LHOME) w="keeps the console's history in the place" ;;                      # L finds ~/l without it
-    PKG_CONFIG_PATH) w="so that C builds find l.h and the libraries" ;;         # cc $(pkg-config ...)
-    *) w="only for programs built without a library path" ;;                    # LD_LIBRARY_PATH
-  esac                                                                          # nothing else is asked
-  printf '  %-16s %s?' "$1" "$w"                                                # in columns
-}                                                                               # sure adds the default
+}                                                                               # for variables
 
 variables() {                                                                   # which to set, into set
   set=                                                                          # none so far
-  [ "$yes" ] || say "New shells need to find L. Set for each of them:"          # the heading of the questions
   for v in $VARS; do                                                            # one after the other
     [ "$v:$os" != LD_LIBRARY_PATH:mac ] || continue                             # a Mac's own programs drop its like
     if in_list "+$v" "$wish"; then set="$set $v"; continue; fi                  # --set
     if in_list "-$v" "$wish"; then continue; fi                                 # --no-set
-    if [ "$v" = LHOME ] && [ "$place" != "$HOME/l" ]; then set="$set $v"        # L would look in ~/l
-      [ "$yes" ] || say "  LHOME            yes: the place isn't ~/l"           # there is no choice
-    elif sure "$(why_var "$v")" "$(default_of "$v")"; then set="$set $v"; fi    # asked
-  done                                                                          # every one is answered
+    if [ "$v:$place" != "LHOME:$HOME/l" ] && [ "$v" = LHOME ] ||                # L would look in ~/l
+      [ "$(default_of "$v")" = y ]; then set="$set $v"; fi                      # as the last time, or the usual ones
+  done                                                                          # the plan names them
 }                                                                               # they go into env.sh
 
 ok_path() {                                                                     # ok_path PATH: a path that L and its tools can use
@@ -821,21 +823,6 @@ running() {                                                                     
   done                                                                          # one that unpacks itself doesn't show here
 }                                                                               # so an empty answer proves nothing
 
-lacking() {                                                                     # what the user may want to add, by name
-  say 'int main(void){return 0;}' > "$tmp/c.c"                                  # the smallest program
-  if ! apple_tools || ! cc -o "$tmp/c" "$tmp/c.c" > /dev/null 2>&1; then        # a cc that is there can still not work
-    p="sudo apt install gcc make pkg-config"                                    # with the headers that it needs
-    [ "$os" = lin ] || p="xcode-select --install"                               # Apple's tools have all of it
-    say "  cc         doesn't work here; C, plugins and Rust need it: $p"       # L itself needs none
-  fi                                                                            # it works
-  c=${RUSTUP_HOME:-$HOME/.rustup}                                               # asked without it, rustup would make it
-  if have rustup && [ ! -d "$c" ] ||                                            # cargo can be there without a toolchain
-    ! (cd / && cargo --version) > /dev/null 2>&1; then                          # no project's settings count there
-    say "  cargo      for Rust, 1.89 or later: https://rustup.rs"; fi           # it is another installer
-  [ ! "$no_lib" ] || say "  $no_lib"                                            # it names the package
-  [ ! "$lack" ] || say "  $lack"                                                # Python, or its packages
-}                                                                               # nothing is installed for him
-
 # ── install and update ──────────────────────────────────────────────────────
 no_l() { die "no L of this script in $place" 2; }                               # --dir names the place
 plugin_note() {                                                                 # an earlier install.sh had a plugin for Claude Code in the place
@@ -855,20 +842,11 @@ questions() {                                                                   
   [ "$job" != update ] || [ "$dry" ] || ours || no_l                            # that one never came to its end
   before=$(cat "$notes/version" 2> /dev/null)                                   # empty for a first install
   read_answers; fits                                                            # now the build is known
-  if [ ! "$from$tag$yes" ]; then                                                # where from
-    ask from "Folder with the release's files, or download them?" download      # from GitHub
-    [ "$from" != download ] || from=; fi                                        # --yes without --from downloads
   if [ "$from" ]; then names_dir; else names_net; fi                            # the names
-  if [ ! "$given_without" ] && [ "$job" != update ] && with sql &&              # the one large piece
-    ! sure "Include SQL? It is most of the size." y; then                       # 192 of 218 MB
-    without="$without sql"; fi                                                  # the others are small
-  if with python; then how_python; fi                                           # uv, pip, a path or none
-  if with python && [ "$job" != update ] && [ ! "$modules$yes" ] &&             # only by a typed yes, or the option
-    sure "Add $MODULES to it, from pypi.org (500 MB)?" n; then                  # not needed by L's Python
-    modules=1; fi                                                               # downloaded by pip or uv
+  if with python; then how_python; fi                                           # which, and what makes the environment
   choose; variables                                                             # which files; which variables
   [ "$rc" ] || { rc=$(shell_file)                                               # the usual one
-    [ "$job" = update ] || ask rc "Shell file for them, or none?" "$rc"; }      # any file will do
+    [ "$job" = update ] || ask rc "Shell file for L, or none?" "$rc"; }         # any file will do
   [ "$rc" = none ] || rc=$(whole "$rc")                                         # none is a word, not a file
 }                                                                               # up to here only questions
 
@@ -881,13 +859,16 @@ plan() {                                                                        
     need=$((need / 1048576 + 30))                                               # in MB, with room for Python
   elif with sql; then need=350; else need=100; fi                               # measured: 218 MB, 26 of them without SQL
   say ""; say "This will happen:"                                               # every change
-  if [ "$before" ]; then say "  replace  L $before by $version in $place"       # also by the same one
+  v=${tag:-$version}                                                            # as GitHub names it, or the files
+  if [ "$before" ]; then say "  replace  L $before by $v in $place"             # also by the same one
     say "           files that you added or changed there stay"                 # see keep
-  else say "  create   $place: L $version, $build, about $need MB"; fi          # a first install
+  else say "  create   $place: L $v, $build, about $need MB"; fi                # a first install
   [ "$from" ] || say "  download $tag from github.com/$REPO"                    # its files are named as they come
-  [ ! "$get_uv" ] || say "  download uv from $UV_FROM into $place/uv"           # the user said yes
-  [ ! "$fetch" ] || say "  download Python $minor with uv into $place/uv"       # the user said yes to that too
-  [ ! "$modules" ] || say "  download $MODULES from pypi.org"                   # after a yes, or the option
+  [ ! "$fetch" ] || say "  NOTE     no Python here will do: $why"               # so one has to come
+  [ ! "$get_uv" ] ||                                                            # its sum is above
+    say "  download uv $UV from github.com/astral-sh/uv into $place/uv"         # nothing outside
+  [ ! "$fetch" ] || say "  download Python $minor with uv into $place/uv"       # from uv's own builds
+  [ ! "$modules" ] || say "  download $MODULES from pypi.org"                   # by the option
   if with python; then if [ "$venv" ]; then                                     # whose environment
     say "  add      the package l-native to $venv"                              # the user's
     else say "  make     L's own Python $minor in $env, with $pytool"; fi; fi   # in the place
@@ -913,8 +894,8 @@ install() {                                                                     
   room=$(df -Pk "$place" | awk 'NR == 2 { print int($4 / 1024) }')              # free, in MB
   [ "${room:-$need}" -ge "$need" ] ||                                           # old and new are there for a while
     die "$place has $room MB free and needs $need: nothing was changed"         # before anything large is written
-  [ "$from" ] || get_net                                                        # into .new/get
-  verify; say "  checked  the files are those of the release"                   # by their sums
+  [ ! "$get_uv" ] || get_uv; [ "$from" ] || get_net                             # into .new/get
+  verify                                                                        # by the sums of the release
   if [ "$os" = mac ]; then for f in $chosen; do                                 # a browser marks what it downloads
     ! xattr -p com.apple.quarantine "$from/$f" > /dev/null 2>&1 || marked=1     # macOS would refuse such a program
   done; fi                                                                      # curl, wget and gh set no mark
@@ -923,7 +904,7 @@ install() {                                                                     
     die "macOS doesn't start marked files: nothing was changed"; fi             # .new goes again
   lay_out                                                                       # all of it, in .new
   [ ! "$marked" ] || xattr -dr com.apple.quarantine "$new"                      # the originals keep theirs
-  try; say "  checked  L starts here, and its plugins answer"                   # else the script has ended
+  try; say "  checked  the files are those of the release, and L starts here"   # else the script has ended
   { say "without=$without"; say "set=$set"; say "shell=$rc"                     # for the next update
     say "build=$cpu_wish"; say "program=$program"; say "venv=$venv"             # what the user chose
     say "pytool=$pytool"; } > "$new/answers" || full                            # and what he was shown
@@ -944,17 +925,12 @@ install() {                                                                     
     say "           or go without it: --without python"; fi                     # L doesn't need it
   if [ -x "$env/bin/python" ] && with python; then from_l; fi                   # the other way round
   write_shell                                                                   # last: L is there when a shell looks for it
-  say "  done     $place"                                                       # nothing moves after this
-  l=$(lacking)                                                                  # now a look at the machine
-  if [ "$l" ]; then say ""                                                      # nothing of it stops L
-    say "Not here, and needed only for what is named:"; say "$l"; fi            # steps for the user
-  say ""; say "Open a new shell, or run:  . $place/env.sh"                      # a script can't change its parent
-  say "Then type:  l"                                                           # the first thing to do
-  say "To test everything:  $here/install.sh --check"                           # the tests are in the checkout
-  ! with vscode || for f in "$place"/vscode/*.vsix; do                          # one
-    say "For VS Code:  code --install-extension $f"; done                       # that writes outside the place
-  say "For q in Neovim and other editors:  $place/agent/dbg/lsp/README.md"      # they need a few lines each
-  say "For another assistant:  the pages SKILL.md in $place/agent"              # it has a folder of its own for them
+  [ ! "$lack" ] || say "  NOTE     $lack"                                       # nothing of it stops L
+  say "  done     $place; to test it: $here/install.sh --check"; say ""         # the tests are in the checkout
+  r="open a new terminal, or type  . $place/env.sh  here, then type"            # a script can't change its parent
+  l=l; in_list PATH "$set" || l=$place/bin/l                                    # how L is started
+  if [ "$fail" = 0 ]; then say "L is ready: $r  $l"                             # the last line of all
+  else say "L is here, but see the NOTE. To start it $r  $l"; fi                # Python, or the shell file
   exit "$fail"                                                                  # 1 if Python failed
 }                                                                               # not reached
 
@@ -1012,8 +988,8 @@ main() {                                                                        
   yes='' from='' tag='' cpu_wish='' without='' modules='' wish='' rc='' dry=''  # nothing chosen yet
   pytool='' venv='' program='' given_tool='' get_uv='' fetch='' minor=''        # about Python
   given_place='' given_without='' old_set='' lack='' no_py='' job=install       # about earlier answers
-  long='' release='' jit='' no_lib=''                                           # about the release, and what its Python lacks
-  tmp='' mine='' made='' new='' marked='' fail=0                                # what clean() needs to know
+  long='' release='' jit='' must='' shared='' or=''                             # about the release, and its Python
+  tmp='' mine='' made='' new='' marked='' fail=0 eol=''                         # what clean() and die() need to know
   : "${HOME:?install.sh needs HOME}"                                            # L does too
   place=$HOME/l here=$(cd "$(dirname "$0")" && pwd)                             # the default, and this checkout
   while [ $# -gt 0 ]; do                                                        # each option
@@ -1026,6 +1002,8 @@ main() {                                                                        
       --from) from=$2; shift ;;                                                 # files that are here
       --release) tag=$2; shift ;;                                               # files that are on GitHub
       --cpu) cpu_wish=$2; shift ;;                                              # a build
+      --lpy) must=1 given_without=1                                             # Python has to come with it
+        without="$without parquet clickhouse sql vscode" ;;                     # and nothing else
       --without) given_without=1                                                # in place of the last answer
         without="$without $(printf %s "$2" | tr , ' ')"; shift ;;               # checked below
       --python) given_tool=1 pytool=$2; shift                                   # how to make the environment
@@ -1044,8 +1022,11 @@ main() {                                                                        
       *) usage >&2; die "unknown option $1" 2 ;;                                # a typing mistake must not install
     esac; shift                                                                 # the next one
   done                                                                          # no word is left
-  for x in $without; do in_list "$x" "$PARTS" ||                                # a misspelt piece would be installed
+  for x in $without; do in_list "$x" "none $PARTS" ||                           # a misspelt piece would be installed
     die "--without $x: one of $PARTS" 2; done                                   # so it is an error
+  [ ! "$must" ] || { with python && [ "$pytool" != none ]; } ||                 # with() reads the list
+    die "--lpy needs Python: leave out the option that leaves it out" 2         # not both
+  [ ! "$given_tool$program$modules" ] || must=1                                 # these ask for it as well
   [ "$job" != check ] || check                                                  # it asks nothing
   if [ ! "$yes" ] && [ ! -t 0 ]; then                                           # nobody could answer
     [ "$dry" ] || die "no terminal to ask at: use --yes, or see --help" 2       # rather than guess

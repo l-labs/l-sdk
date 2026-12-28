@@ -2,8 +2,10 @@
 
 ## Unreleased
 
-- [`install.sh`](README.md#install-everything) installs everything in one folder,
-  `~/l`, updates it, tests it and removes it. `--check` also runs the
+- One line [installs everything](README.md#quick-start) in one folder, `~/l`, and one
+  [only L and Python](ffi/python/lpy/SETUP.md): `install.sh --yes`, also `--lpy`. If
+  no Python there will do, a fixed version of uv brings one. `install.sh` also
+  updates it, tests it and removes it. `--check` also runs the
   feedhandlers, the debugger's sessions, the language servers that are here and
   each way to start lPy. If the Python that it chose can't run in L,
   `install.sh` shows L's message, which names the missing library. It puts the

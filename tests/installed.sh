@@ -225,5 +225,7 @@ why=$norust; [ "$why" ] || need python3; feed rust python3 -B                   
 has numpy; feed python "$py" -B                                                 # l-native, as a client
 has numpy; why=${nolib:-$why}; feed lpy env L_PYTHON="$py" "$py" -B             # Python in L
 no "VS Code" "start VS Code and see dbg/vscode/README.md"                       # nothing here can press its keys
+[ "$skip" = 0 ] ||                                                              # before the last line
+  echo "not run: this machine lacks what that test needs, as its line says. That is no fault."
 echo "installed.sh: $good passed, $bad failed, $skip not run"                   # the last line
 [ "$bad" = 0 ] && [ "$good" -gt 0 ]                                             # none at all is no pass
