@@ -9,8 +9,8 @@
 set -u                                                                          # a name that is not set is a mistake here
 here=$(cd "$(dirname "$0")" && pwd)                                             # the tests, wherever this was started
 L=${L:-l}                                                                       # the program, by name or by path
-t=${TMPDIR:-/tmp} mac=                                                          # where the tests write
-[ "$(uname)" != Darwin ] || mac=1 t=/private/tmp                                # no ulimit -v there; its own TMPDIR is a link, and too long for two names in an error of L
+t=$(cd /tmp && pwd -P) mac=                                                     # where the tests write: a short path, for L cuts a long error text
+[ "$(uname)" != Darwin ] || mac=1                                               # no ulimit -v there
 tmp=$(mktemp -d "$t/ch_run.XXXXXX") || exit 1                                   # what the tests write, and their output
 trap 'rm -rf "$tmp"' EXIT                                                       # it goes with this script...
 trap 'exit 1' HUP INT TERM                                                      # ...also when that is stopped

@@ -680,7 +680,7 @@ def t_no_lib(b):                                                                
     b.ok("--update", *a[:1], "--from", b.dir("3"))                              # nobody asked for it now
     assert "NOTE     L can't call" in b.out, b.out                              # but it is said
     b.ok(*a, b.dir("1"))                                                        # an L that is content
-    assert "NOTE" not in b.out and "L calls Python" in b.out, b.out             # says so
+    assert "can't call" not in b.out and "L calls Python" in b.out, b.out       # says so
 
 
 def with_uv(b):                                                                 # put uv on the PATH of B
@@ -773,7 +773,7 @@ def t_lpy(b):                                                                   
     assert not [x for x in lost if x[:6] != "agent/"], lost                     # but for their skills
     assert "  checked  Python calls L, and L calls Python" in line, b.out       # both were tried
     assert re.fullmatch("L is ready: .* type  l", line[-2]), b.out              # the last line, with what to type
-    assert len(line) < 16, b.out                                                # short
+    assert len(line) < 18, b.out                                                # short, also with a note on the processor
     b.yes("1", "--without=none")                                                # later all the rest
     assert "q/pq.q" in b.tree() and "leave out none" in b.out, b.out            # is there
 

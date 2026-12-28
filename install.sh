@@ -896,7 +896,7 @@ install() {                                                                     
     die "can't make $place: may you write there?"; made=1; fi                   # made: an empty one goes again
   mkdir "$new" 2> /dev/null || die "can't write to $place: may you?"            # also the lock against a second run
   mine=1; say "$$ $MARK" > "$new/pid" || full                                   # from here on clean() removes it
-  room=$(df -Pk "$place" | awk 'NR == 2 { print int($4 / 1024) }')              # free, in MB
+  room=$(df -Pk "$place" 2> /dev/null | awk 'NR == 2 { print int($4 / 1024) }') # free, in MB
   [ "${room:-$need}" -ge "$need" ] ||                                           # old and new are there for a while
     die "$place has $room MB free and needs $need: nothing was changed"         # before anything large is written
   [ ! "$get_uv" ] || get_uv; [ "$from" ] || get_net                             # into .new/get

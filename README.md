@@ -265,8 +265,8 @@ You need a C99 compiler.
 
 ```bash
 cc -O3 -std=c99 -Iffi/c ffi/c/examples/client/01_connect.c \
-  -L"$L_LIB_DIR" -ll -pthread -Wl,-rpath,"$L_LIB_DIR" -o "$work/c"              # Link libl and record where it is
-"$work/c" 5010 127.0.0.1                                                        # Run the query
+  -L"$L_LIB_DIR" -ll -pthread -Wl,-rpath,"$L_LIB_DIR" -o "$work/connect"        # Link libl and record where it is
+"$work/connect" 5010 127.0.0.1                                                  # Run the query
 ```
 
 ### Rust

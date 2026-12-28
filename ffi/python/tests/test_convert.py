@@ -141,7 +141,8 @@ class ConvertTest(unittest.TestCase):                                           
                          ("TIMESTAMP", point))                                  # with 789 at the end
         self.assertEqual(self.back(l.from_py(self.ctx, span)),                  # a duration, too
                          ("TIMESPAN", length))                                  # 321 are nanoseconds
-        zoned = stamp.tz_localize("UTC").tz_convert("US/Eastern")               # the same moment on another clock
+        east = dt.timezone(dt.timedelta(hours=-5))                              # a small machine has no list of time zones
+        zoned = stamp.tz_localize("UTC").tz_convert(east)                       # the same moment on another clock
         items = [stamp, zoned, pd.NaT, dt.datetime(2000, 1, 1)]                 # pandas' and Python's in one list
         self.same(l.from_py(self.ctx, items), "TIMESTAMP",                      # one vector, not a general list
                   [FINE, FINE, "NaT", 946_684_800 * 10**9], "M8[ns]")           # the zone is taken out, NaT is null
