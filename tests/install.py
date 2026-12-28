@@ -262,9 +262,22 @@ def t_kapi(b):                                                                  
     assert t[f] == b"kapi 2" and t[f + ".yours"] == b"of an old release"        # the two would refuse each other
     b.ok("--uninstall", "--yes")                                                # takes out only what it brought
     assert b.tree() == {f + ".yours": b"of an old release"}, b.out              # but for the user's
-    shutil.rmtree(b.place), put(hand, "by hand")                                # once more by hand
-    put(b.place + "/" + ARCH + "/x.so", "x")                                    # and something else
-    b.no(2, "isn't from here", "--yes", "--from", b.dir("1"), *a)               # that is still somebody's folder
+    shutil.rmtree(b.place), put(hand, "by hand")                                # once more, as the manual of the last release had it
+    d = b.place + "/" + ARCH + "/"                                              # in L's folder
+    old, own = put(d + "libl_parquet.so", "old"), put(d + "x.so", "own")        # that release's library, and a plugin of the user
+    b.yes("1", "--lpy", *b.py)                                                  # even without Parquet
+    assert get(old + ".yours") == "old" and not os.path.exists(old), b.out      # L doesn't find the old one
+    line = "  keep     kdbcapi.so libl_parquet.so x.so in " + ARCH              # the plan
+    assert line in b.out and get(own) == "own", b.out                           # his plugin is where it was
+    b.ok("--update", "--yes", "--without=none", "--from", b.dir("2"))           # now with Parquet
+    assert get(old) == "parquet2" and get(own) == "own", b.out                  # the new one, and his
+    b.ok("--uninstall", "--yes")                                                # takes out only ours
+    left = {ARCH + x: y for x, y in (("/x.so", b"own"),                         # both names
+            ("/kdbcapi.so.yours", b"by hand"),                                  # as it was
+            ("/libl_parquet.so.yours", b"old"))}                                # and all three texts
+    assert b.tree() == left, b.tree()                                           # are the user's
+    shutil.rmtree(b.place), put(d[:-1], "a file")                               # no folder at all
+    b.no(2, ARCH + " that isn't from here", "--yes", "--from", b.dir("1"), *a)  # can't be L's
     shutil.rmtree(b.place), b.rel("3", without=["kdbcapi"])                     # a release that lacks it
     b.yes("3", *a)                                                              # is installed all the same
     assert "lacks kdbcapi-" in b.out and f not in b.tree(), b.out               # and the user knows

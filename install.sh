@@ -384,7 +384,10 @@ keep() {                                                                        
   sort_out "$notes/files" "$tmp/now" theirs > "$tmp/theirs"                     # added or changed by the user
   while IFS= read -r f; do                                                      # also names with blanks
     d=${f%/*}; [ "$d" = "$f" ] || mkdir -p "$place/$d"                          # the new release may lack its folder
-    to=$place/$f; ! there "$to" || to=$(free_name "$to")                        # or have a file of that name
+    to=$place/$f x=""                                                           # the same name, if it can be
+    case ${f#"$arch"/} in kdbcapi.so | pq.q | ch.q) x=1 ;;                      # in L's folder: an old one that was copied there by hand
+      libl_parquet.so | libl_clickhouse.so | libl_sql.so) x=1 ;; esac           # L would load it, even where this install has none
+    ! there "$to" && [ ! "$x" ] || to=$(free_name "$to")                        # or the new release has a file of that name
     ! mv "$old/$f" "$to" || say "  kept     ${to#"$place"/}"                    # said, not hidden
   done < "$tmp/theirs"                                                          # after a break the next start finds the others
   sort_out "$notes/files" "$tmp/now" ours | remove "$old"                       # the old release
@@ -789,11 +792,6 @@ ok_path() {                                                                     
   [ ${#1} -le 200 ] || { bad="the path $1 is over 200 bytes"; return 1; }       # L keeps 256 for its home
 }                                                                               # sets bad, or returns 0
 
-by_hand() {                                                                     # by_hand ITEM: L's folder with nothing but the library for k.h
-  [ "$1" = "$arch" ] && [ -d "$place/$1" ] && [ ! -h "$place/$1" ] &&           # a folder of the place itself
-    [ "$(ls -A "$place/$1")" = kdbcapi.so ]                                     # the manual has it copied there
-}                                                                               # keep() brings it back as kdbcapi.so.yours
-
 good_place() {                                                                  # can L live at $place
   place=$(whole "$place") env=$place/python                                     # from the root
   new=$place/.new old=$place/.old notes=$place/.installed                       # on one file system with the release
@@ -808,17 +806,20 @@ good_place() {                                                                  
     bad="$place has a $i that isn't from here: choose another place"            # never touch it
     return 1; fi; done                                                          # an empty one can stay
   for i in $ITEMS python uv; do                                                 # names that this script would write
-    ! by_hand "$i" || continue                                                  # that one file gets out of the way
+    if [ "$i" = "$arch" ] && [ -d "$place/$i" ] && [ ! -h "$place/$i" ]         # the folder where L looks for plugins
+    then continue; fi                                                           # also for those of the user: see keep
     if there "$place/$i"; then bad="$place has a $i that isn't from here"       # somebody else's
-      bad="$bad: choose another place"; return 1; fi                            # never touch it
+      bad="$bad: move it away, or name another place"; return 1; fi             # never touch it
   done                                                                          # other files there don't matter
 }                                                                               # no folder at all is fine
 
-running() {                                                                     # the numbers of the Ls that run from the place
+running() {                                                                     # the numbers of the Ls that run from the place, also of one that was put there by hand
   if [ "$os" = mac ]; then ps -axo pid=,comm= |                                 # comm is a whole path there
-    awk -v p="$place/bin/l" '$2 == p { print $1 }'; return; fi                  # the place has no blanks
+    awk -v p="$place" -v a="$arch" '$2 == p "/l" || $2 == p "/bin/l" ||
+      $2 == p "/" a "/l" { print $1 }'; return; fi                              # the place has no blanks
   for e in /proc/[0-9]*/exe; do                                                 # each process that we may look at
-    case $(readlink "$e" 2> /dev/null) in "$place/bin/"*) e=${e%/exe}           # its program
+    case $(readlink "$e" 2> /dev/null) in                                       # its program
+      "$place/l" | "$place/$arch/l" | "$place/bin/"*) e=${e%/exe}               # the last is ours
       say "${e#/proc/}" ;; esac                                                 # its number
   done                                                                          # one that unpacks itself doesn't show here
 }                                                                               # so an empty answer proves nothing
@@ -862,7 +863,9 @@ plan() {                                                                        
   v=${tag:-$version}                                                            # as GitHub names it, or the files
   if [ "$before" ]; then say "  replace  L $before by $v in $place"             # also by the same one
     say "           files that you added or changed there stay"                 # see keep
-  else say "  create   $place: L $v, $build, about $need MB"; fi                # a first install
+  else say "  create   $place: L $v, $build, about $need MB"                    # a first install
+    k=$(ls -A "$place/$arch" 2> /dev/null | tr '\n' ' ')                        # plugins and more, put there by hand
+    [ ! "$k" ] || say "  keep     ${k}in $arch, or as NAME.yours"; fi           # see keep
   [ "$from" ] || say "  download $tag from github.com/$REPO"                    # its files are named as they come
   [ ! "$fetch" ] || say "  NOTE     no Python here will do: $why"               # so one has to come
   [ ! "$get_uv" ] ||                                                            # its sum is above

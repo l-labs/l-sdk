@@ -168,6 +168,10 @@ have edited that block, it says so, leaves the file alone and ends with status 1
   well it names the files that are still missing.
 - **Another place:** `--dir FOLDER`. Its path can't have a blank: that is a rule of
   this installer, since L's `\l` command ends a path there.
+- **An `~/l` that you made by hand** stays: your files, tables and your own plugins in
+  `~/l/l64` or `~/l/m64` keep their place. An old `kdbcapi.so` or `libl_parquet.so`
+  there becomes `kdbcapi.so.yours` and `libl_parquet.so.yours`. Stop an L that runs
+  from there first.
 - **Only L and Python:** `--lpy` leaves out the plugins and the VS Code extension,
   and fails if there is no Python: see [lPy](ffi/python/lpy/SETUP.md).
 - **Python:** the script takes the first Python from 3.10 to 3.14 that can make an
