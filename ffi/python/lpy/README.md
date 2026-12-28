@@ -1,4 +1,4 @@
-# lPy in both directions
+# lPy: L + Python (L calls Py | Py calls L)
 
 **[Set it up](SETUP.md)**: one wheel, nothing to build. Then start in
 [Python](examples/example.py) or in [L](examples/example.q). Both can call
