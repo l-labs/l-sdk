@@ -100,7 +100,7 @@ whole() {                                                                       
 # ── the machine ─────────────────────────────────────────────────────────────
 machine() {                                                                     # sets os, arch, plat, best and wheel
   sys=$(uname -s):$(uname -m) cpu=                                              # as the system names itself
-  [ ! -r /proc/cpuinfo ] || cpu=$(cat /proc/cpuinfo)                            # Linux only
+  cpu=$(cat /proc/cpuinfo 2> /dev/null) || cpu=avx2                             # hidden in some containers: then the build for all, and L is tried below
   if [ "$sys" = Darwin:x86_64 ] &&                                              # perhaps a translated shell...
     [ "$(sysctl -n sysctl.proc_translated 2> /dev/null)" = 1 ]; then            # ...on Apple silicon
     sys=Darwin:arm64                                                            # which runs L's build
@@ -866,6 +866,8 @@ plan() {                                                                        
   else say "  create   $place: L $v, $build, about $need MB"                    # a first install
     k=$(ls -A "$place/$arch" 2> /dev/null | tr '\n' ' ')                        # plugins and more, put there by hand
     [ ! "$k" ] || say "  keep     ${k}in $arch, or as NAME.yours"; fi           # see keep
+  [ "$os$cpu$cpu_wish" != linavx2 ] ||                                          # as machine() sets it
+    say "  NOTE     can't read the processor: $build; --cpu names another"      # it would have been the best one
   [ "$from" ] || say "  download $tag from github.com/$REPO"                    # its files are named as they come
   [ ! "$fetch" ] || say "  NOTE     no Python here will do: $why"               # so one has to come
   [ ! "$get_uv" ] ||                                                            # its sum is above
