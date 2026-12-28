@@ -226,6 +226,6 @@ has numpy; feed python "$py" -B                                                 
 has numpy; why=${nolib:-$why}; feed lpy env L_PYTHON="$py" "$py" -B             # Python in L
 no "VS Code" "start VS Code and see dbg/vscode/README.md"                       # nothing here can press its keys
 [ "$skip" = 0 ] ||                                                              # before the last line
-  echo "not run: this machine lacks what that test needs, as its line says. That is no fault."
+  echo "not run: the machine lacks what the test needs. That is no fault."      # its line says what
 echo "installed.sh: $good passed, $bad failed, $skip not run"                   # the last line
 [ "$bad" = 0 ] && [ "$good" -gt 0 ]                                             # none at all is no pass

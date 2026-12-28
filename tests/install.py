@@ -145,7 +145,7 @@ class Box:                                                                      
         return "%s/rel %s" % (self.top, name)                                   # --from may have a blank
 
     def run(self, *args, script=None, **env):                                   # install.sh without a terminal
-        p = subprocess.run([self.sh, script or self.script, *args],
+        p = subprocess.run([self.sh, script or self.script, *args],             # or another copy of it
                            cwd=self.top,                                        # not in the checkout
                            env=dict(self.env, **env), text=True,                # variables of this call
                            stdin=subprocess.DEVNULL, timeout=300,               # no answers
@@ -566,6 +566,28 @@ def t_dry(b):                                                                   
     assert b.tree() == old                                                      # and it didn't
 
 
+def t_running(b):                                                               # an L that runs from the place is named, another one isn't
+    b.place = b.home + "/a+b.c"                                                 # signs that a pattern would read
+    b.yes("1", *NOPY, "--dir", b.place)                                         # L is there
+    ls = [b.place + "/l", b.home + "/a+bxc/l"]                                  # ours, and a neighbour that differs at the dot
+    os.makedirs(os.path.dirname(ls[1]))                                         # nothing else is in it
+    if sys.platform == "darwin":                                                # a copy of a system program can't run there
+        put(b.bin + "/ps", "#!/bin/sh\necho ' 4194001 %s'\n"                    # so ps is a stand-in
+            "echo '    52 %s'\n" % tuple(ls), 0o755)                            # with ps's blanks before a number
+        ps, ids = [], [4194001, 52]                                             # no process to stop
+    else:                                                                       # Linux reads /proc
+        for x in ls:                                                            # the same program twice
+            if os.path.exists(x): os.remove(x)                                  # the release's own is a script
+            shutil.copy("/bin/sleep", x)                                        # in place of L
+        ps = [subprocess.Popen(["sleep", "300"], executable=x) for x in ls]     # some systems' sleep asks for its name
+        ids = [p.pid for p in ps]                                               # as /proc has them
+    try:                                                                        # they end in any case
+        b.ok("--dry-run", "--from", b.dir("2"), *NOPY, "--dir", b.place)        # it only shows the plan
+        assert "stop process %d first" % ids[0] in b.out, b.out                 # ours alone
+    finally:                                                                    # also after a fault
+        for p in ps:                                                            # both
+            p.kill(), p.wait()                                                  # nothing stays
+
 def t_words(b):                                                                 # mistakes in the command line
     for a in (["--foo"], ["x"], ["--dir"], ["--from="], ["--set", "HOME"],      # words and values
               ["--without", "sqll"], ["--python=conda"], ["--cpu", "arm"],      # of the same kind as good ones
@@ -733,7 +755,7 @@ def t_fetch_uv(b):                                                              
     subprocess.check_call(["tar", "-czf", b.gh + ".uv", "-C", b.top, "uv-x"])   # as uv's releases have it
     with open(b.gh + ".uv", "rb") as f:                                         # the sum that install.sh has to know
         own = hashlib.sha256(f.read()).hexdigest()                              # of this file
-    text = re.sub("(?m)^(UV_...)=[0-9a-f]{64}$", r"\1=" + own, get(SCRIPT))     # in place of the real two
+    text = re.sub("(?m)^(UV_...)=[0-9a-f]{64}", r"\1=" + own, get(SCRIPT))      # in place of the real two
     assert text.count(own) == 2, "UV_MAC and UV_LIN"                            # both were there
     b.script = b.top + "/co/install.sh"                                         # in a checkout that is this one but for that
     v = "minor=%d.%d" % sys.version_info[:2]                                    # which Python uv brings

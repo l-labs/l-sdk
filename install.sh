@@ -21,8 +21,8 @@ set -u                                                                          
 umask 022                                                                       # others may read the place, not write to it
 REPO=l-labs/l-sdk                                                               # where the releases are
 UV=0.14.0                                                                       # the uv that is fetched if no Python here will do, and the sums of its two files
-UV_MAC=9f29a3f22aff771cb5695eb5e3f77e359177e6d09ea0278b0aa3928ec6b63fb1
-UV_LIN=faea6f7a44be208b108a0356a889cad02491e558920276c8622cf8c9d2caca08
+UV_MAC=9f29a3f22aff771cb5695eb5e3f77e359177e6d09ea0278b0aa3928ec6b63fb1         # Apple silicon
+UV_LIN=faea6f7a44be208b108a0356a889cad02491e558920276c8622cf8c9d2caca08         # Linux x86-64
 PARTS="parquet clickhouse sql python vscode"                                    # what --without can leave out
 VARS="PATH LHOME PKG_CONFIG_PATH LD_LIBRARY_PATH"                               # what --set and --no-set can name
 VALUED="--dir --from --release --cpu --without --python --venv"                 # the options that take a value...
@@ -55,7 +55,7 @@ usage() {                                                                       
   say "  --without A,B     leave out: $PARTS, or none"                          # any of these names; none forgets the last time
   say "  --python HOW      uv, pip or none: what makes L's own environment"     # none is --without python
   say "                    if no Python here will do, uv $UV is fetched from"   # see find_python
-  say "                    github.com/astral-sh/uv and brings one, all in the place"
+  say "                    github.com/astral-sh/uv and brings one, all there"   # in the place, nothing outside of it
   say "  --venv DIR        use this environment of yours, and make none"        # never the system's Python
   say "  --python-program PROGRAM   the Python to make it from"                 # else python3, or a newer name
   say "  --python-packages also $MODULES, from pypi.org"                        # never without this option
@@ -352,11 +352,11 @@ sums() (                                                                        
 
 PYVER='import sys;print("%d.%d" % sys.version_info[:2])'                        # a Python's answer is like 3.12
 PYLIB='import os.path as o, sys, sysconfig as s; b = sys.base_prefix'           # where p.q looks for the shared library
-PYLIB="$PYLIB"'; g = lambda *a: [s.get_config_var(x) or "" for x in a]'
+PYLIB="$PYLIB"'; g = lambda *a: [s.get_config_var(x) or "" for x in a]'         # an unset one is empty
 PYLIB="$PYLIB"'; n = g("INSTSONAME", "LDLIBRARY")'                              # what it may be called
 PYLIB="$PYLIB"'; n += [o.basename(x) for x in n]'                               # a framework gives a path
-PYLIB="$PYLIB"'; d = [b + "/lib", b] + g("LIBDIR", "PYTHONFRAMEWORKPREFIX")'
-PYLIB="$PYLIB"'; exit(not any(o.isfile(o.join(x, y)) for x in d if x'
+PYLIB="$PYLIB"'; d = [b + "/lib", b] + g("LIBDIR", "PYTHONFRAMEWORKPREFIX")'    # where it may lie
+PYLIB="$PYLIB"'; exit(not any(o.isfile(o.join(x, y)) for x in d if x'           # 0: one of them is there
 PYLIB="$PYLIB"' for y in n if y[-2:] != ".a"))'                                 # a static one can't be opened
 SPLIT='{ i = index($0, "  "); s = substr($0, 1, i - 1)'                         # awk: s is the sum of a line...
 SPLIT="$SPLIT"'; f = substr($0, i + 2) }'                                       # ...and f its path
@@ -815,8 +815,9 @@ good_place() {                                                                  
 
 running() {                                                                     # the numbers of the Ls that run from the place, also of one that was put there by hand
   if [ "$os" = mac ]; then ps -axo pid=,comm= |                                 # comm is a whole path there
-    awk -v p="$place" -v a="$arch" '$2 == p "/l" || $2 == p "/bin/l" ||
-      $2 == p "/" a "/l" { print $1 }'; return; fi                              # the place has no blanks
+    awk -v p="$place" -v a="/$arch" '$2 == p "/l" { print $1 }                  # the place has no blanks
+      $2 == p a "/l" { print $1 }                                               # where a release has it
+      $2 == p "/bin/l" { print $1 }'; return; fi                                # as text: a place may have a + or a dot
   for e in /proc/[0-9]*/exe; do                                                 # each process that we may look at
     case $(readlink "$e" 2> /dev/null) in                                       # its program
       "$place/l" | "$place/$arch/l" | "$place/bin/"*) e=${e%/exe}               # the last is ours
@@ -827,8 +828,9 @@ running() {                                                                     
 # ── install and update ──────────────────────────────────────────────────────
 no_l() { die "no L of this script in $place" 2; }                               # --dir names the place
 plugin_note() {                                                                 # an earlier install.sh had a plugin for Claude Code in the place
-  [ ! -e "$place/agent/.claude-plugin" ] || say "  NOTE     if Claude Code" \
-    "still knows l-labs, type: claude plugin marketplace remove l-labs"         # that switches it off as well
+  [ ! -e "$place/agent/.claude-plugin" ] || {                                   # that switches it off as well
+    x="claude plugin marketplace remove l-labs"                                 # for the user to type
+    say "  NOTE     if Claude Code still knows l-labs, type: $x"; }             # one line
 }                                                                               # its settings are never touched here
 
 questions() {                                                                   # every answer, before anything is written
