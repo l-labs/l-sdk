@@ -47,7 +47,7 @@ set'[key GX;value GX];                                                          
 
 / ── the queries ───────────────────────────────────────────────────────────────
 / q with @ replaced by table t: (1b;the answer's bytes) or (0b;the error)
-run:{[q;t]fresh[];@[{(1b;-8!value x)};ssr[q;"@";t];{(0b;x)}]}                   / cold: a warm cache prunes nothing
+run:{[q;t]fresh[];@[{(1b;-8!ua value x)};ssr[q;"@";t];{(0b;x)}]}                / cold: a warm cache prunes nothing; attributes apart
 no:(0b;"ch-toolarge")                                                           / a refusal
 say:{200 sublist$[x 0;-3!-9!x 1;"'",x 1]}                                       / an answer as text
 near:{$[x[0]&y 0;all raze{$[x~y;1b;1e-12>abs(x-y)%1|abs y]}'[                   / equal but for the last bits: 1e-12 of the value

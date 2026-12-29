@@ -7,7 +7,7 @@ system"l ",{$[any x="/";(1+last where x="/")#x;""]}[string .z.f],"ch.q"         
 system"l ",dir,"fx.q"                                                           / the unpacked files: FX, and V the servers
 refu:0;ans:0                                                                    / what the small budgets did
 CS:{x where x like"del_*"}C                                                     / the cases with deleted rows
-run:{[q;t]@[{(1b;-8!nt value x)};ssr[q;"@";t];{(0b;x)}]}                        / an answer without attributes, or the error
+run:{[q;t]@[{(1b;-8!ua nt value x)};ssr[q;"@";t];{(0b;x)}]}                     / an answer without attributes, or the error
 lit:{$[-11h=type x;"`$",-3!string x;-3!x]}                                      / a value as text of a query
 / the queries for one table: whole, by key, by each other column, in groups
 qs:{[tw]c:cols tw;ks:string k:first c;m:lit tw[k]count[tw]div 2;                / m: a key from the middle
