@@ -34,6 +34,7 @@ customers with an Enterprise licence from L Labs PBC only. lPy is for everyone.
 | [`05_build.c`](examples/05_build.c) | A table made in parts: a writer that several threads fill, a stream, nulls, an enum column |
 | [`06_feed.c`](examples/06_feed.c) | A socket feed on L's event loop |
 | [`07_local.c`](examples/07_local.c) | A server on the same machine: the Unix socket and shared memory |
+| [`08_items.c`](examples/08_items.c) | The items of a general list, such as a column of strings, without a handle for each |
 | [`client/`](examples/client) 01 to 07 | One client topic each, [listed here](../README.md#examples) |
 
 In a checkout, build and run them all against the L
@@ -63,6 +64,9 @@ and a tickerplant and goes on after either has failed: see
 - A successful value output belongs to the caller. Release it with
   `l_drop` or release the context with `l_stop`.
 - `l_span` borrows existing storage. On `L_COPY`, use `l_read`.
+- `l_read` with `L_ANY` gives the items of a general list, without a handle
+  for each. They borrow the list. `kind` and `type` say what `as` holds; a vector
+  whose `as.data` is NULL can't be lent: use `l_item`.
 - A C `l_fill` failure after the callback leaves an owned output for
   the caller to drop.
 - Check `l_status`. `l_err` carries up to 256 diagnostic bytes.

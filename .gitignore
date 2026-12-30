@@ -11,6 +11,7 @@ __pycache__/
 # Ignore the compiled IPC examples
 ffi/c/examples/01_ipc_client
 ffi/c/examples/07_local
+ffi/c/examples/08_items
 # Ignore the compiled embedding examples
 ffi/c/examples/02_embed
 ffi/c/examples/05_build

@@ -118,6 +118,9 @@ too old for the plugin.
 - `Ctx` and `Conn` stay on their owner thread.
 - `Val::as_ref()` lends a `ValRef`. `Ctx::keep` acquires another owner.
 - `Val::span::<T>()` borrows a slice. Use `Val::read` on `Status::COPY`.
+- `Val::items()` walks a general list without a `Val` for each item. An
+  `Item` borrows the list: `unbox` an atom, `span` a vector. On
+  `Status::COPY`, use `Ctx::item`.
 - `Val::into_span::<T>()` transfers eligible storage into `OwnedSpan<T>`.
   Failure returns the original `Val` and the `Error`.
 - `OwnedSpan::into_raw()` transfers the lease to the caller. Call its

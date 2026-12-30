@@ -107,6 +107,14 @@ static l_status run(l_ctx *ctx, l_conn *c, l_err *e) {                          
 AMD 60
 ```
 
+**A list of strings, or of anything.** `l_read` with `L_ANY` fills an `l_elem` for each
+item, with no handle to drop: `kind`, `type`, `len`, and in `as` an atom's value or, for
+a symbol's name and a vector's items, `as.data`. The pointers are good until the list is
+dropped. Look at `kind` first: `as.data` is a pointer only for a vector or a symbol. Take
+`l_item` for a vector whose `as.data` is NULL (compressed, or of symbols), a GUID atom and
+what nests. `L_COPY` for the whole call means a list on disk, and `L_TYPE` for a list
+means an older L: then take `l_item` for each. [`08_items.c`](examples/08_items.c) does it all.
+
 **3. Send a table.** Build vectors, name them, and insert. `l_table`'s third number
 is how many leading columns are keys. `set` in place of `insert` makes a new table.
 ```c example
@@ -283,7 +291,8 @@ and [05_build.c](https://github.com/l-labs/l-sdk/blob/main/ffi/c/examples/05_bui
 - Every value that a call gives you is yours: `l_drop` it in a loop. Inputs stay yours.
 - `L_NAME("f")` and `L_STR("f")` take literals only. At run time use
   `L_BYTES(p, n)`, and `(l_target){L_BYTES(p, n), 0}` for `l_call`.
-- A span ends when its value is dropped. The bytes of a symbol belong to the vector.
+- A span ends when its value is dropped. The bytes of a symbol belong to the vector,
+  and everything in an `l_elem` to the list.
 - The thread that called `l_start` makes, drops, queries and stops. Other threads may
   only `l_info`, `l_unbox`, `l_span` (a borrow), `l_read` and `l_write`.
 - `l_stop` and `l_close` once each. Values outlive the connection, not the context.
@@ -296,7 +305,7 @@ and [05_build.c](https://github.com/l-labs/l-sdk/blob/main/ffi/c/examples/05_bui
 ## Types
 
 `l_info` gives `kind`, `type` and `len`. The kinds: `L_ATOM` (read it with `l_unbox`; its
-`len` is 1), `L_VECTOR` (`l_span`, `l_read`), `L_LIST`, `L_DICT`, `L_TABLE`, `L_KEYED` (a table with a
+`len` is 1), `L_VECTOR` (`l_span`, `l_read`), `L_LIST` (`l_read` with `L_ANY`, `l_item`), `L_DICT`, `L_TABLE`, `L_KEYED` (a table with a
 key) and `L_OTHER` (functions, for example). Kind `L_ATOM` with type 0 means no value.
 
 | L | `type` | C |
@@ -314,7 +323,7 @@ key) and `L_OTHER` (functions, for example). Kind `L_ATOM` with type 0 means no 
 |---|---|
 | `L_IO: IPC socket or framing failure` at the start | No server on that port, or no such host: start L with `-p`. `l.log` tells whether the port was taken |
 | `L_TYPE` from `l_unbox`, `l_span`, `l_read` | Ask `l_info` for the kind and type; cast in L (`"f"$x`) |
-| `L_COPY` | Not lendable: `l_read` |
+| `L_COPY` | Not lendable: `l_read`; from `l_read` with `L_ANY`: `l_item` |
 | `L_REMOTE: NAME` | L doesn't know that name, or you assign to one of L's own, such as `ema` |
 | `L_REMOTE: assign` | You assign to one of L's own names, such as `fills`: take another or `.my.fills` |
 | `L_UNSUPPORTED: the value is or holds a function: IPC carries data only` | The answer is a function, or the source isn't complete (`1+`). End the source with `;` if you need no answer |

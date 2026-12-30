@@ -239,7 +239,12 @@ def _items(ctx, val, as_datetime):                                              
     if meta.kind == _K.KEYED:                                                   # rows as well, in two halves
         halves = [_items(ctx, part, as_datetime) for part in ctx.parts(val)]    # the key's rows, then the others'
         return [{**key, **row} for key, row in zip(*halves)]                    # joined to one row each
-    if meta.kind == _K.LIST or meta.kind == _K.VECTOR and meta.type == _T.CHAR: # a general list, or a char vector taken char by char
+    if meta.kind == _K.LIST and (read := _native._list(ctx, val)):              # l_read of the whole list: strings, names and numbers
+        items, left = read                                                      # left: the places of the others, which hold None
+        for i in left:                                                          # times, arrays, GUIDs and what nests
+            items[i] = to_py(ctx.item(val, i), datetime=as_datetime)            # l_item: an owned Val, converted
+        return items                                                            # every None that stood for an item is gone
+    if meta.kind == _K.LIST or meta.kind == _K.VECTOR and meta.type == _T.CHAR: # a list on disk, or a char vector taken char by char
         return [to_py(ctx.item(val, i), datetime=as_datetime)                   # l_item: each element as an owned Val, converted
                 for i in range(meta.len)]                                       # every element in order, one l_item call each
     if meta.kind != _K.VECTOR:                                                  # a dictionary as one side of another

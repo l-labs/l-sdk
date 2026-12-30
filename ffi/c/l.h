@@ -293,6 +293,20 @@ typedef char l_meta_is_32[sizeof(l_meta) == 32 ? 1 : -1];                       
 // value until drop. Use len. Enum codes use int32_t, booleans uint8_t
 // 0 or 1, GUIDs 16 bytes and other lanes the types above.
 typedef struct { l_type type; size_t len; const void *data; } l_slice;          // type, len lanes at data: a view; L never frees data
+// l_read with L_ANY gives one l_elem for each item of a general list. kind,
+// type and len are l_info's, but a symbol atom's len counts its bytes and a
+// table on disk has SIZE_MAX: not counted. What as holds follows from them:
+// - A symbol atom: as.data, its name. No NUL counts: use len.
+// - Another atom: its value, in the member of its type. The time types use
+//   their integer or double, L_BOOL, L_BYTE and L_CHAR u8.
+// - A vector: as.data, its lanes, borrowed as with l_span.
+// Test a vector's as.data: it is NULL for a vector that is L_STORED or of
+// symbols, misaligned lanes and booleans other than 0/1. Use l_item for those,
+// and for a GUID atom, ::, a list, dictionary, table or function. A vector of
+// booleans is looked through at each read, to be sure that it holds 0/1.
+typedef union { const void *data; int64_t i64; double f64;                      // data: a name or lanes, borrowed from the list, or NULL
+    int32_t i32; float f32; int16_t i16; uint8_t u8; } l_cell;                  // The rest: an atom's value, copied; read the one of its type
+typedef struct { l_kind kind; l_type type; size_t len; l_cell as; } l_elem;     // One item of a general list: kind and type say which member of as holds
 typedef l_status (*l_fill_fn)(void *data, size_t len, void *user, l_err *err);  // l_fill's callback: write len lanes now; err may be NULL
 typedef struct l_lease l_lease;                                                 // A vector's lanes handed over by l_span with owned set
 typedef void (*l_release_fn)(const l_lease *lease);                             // Frees a lease: once, any thread, after all readers finish
@@ -355,6 +369,10 @@ L_EXPORT l_status l_span(l_ctx *ctx, l_val vec, l_type type, l_slice *out,      
     const l_lease **owned, l_err *err);                                         // them (owner only); L_COPY: use l_read; L_TYPE: type differs
 // Provide room for len lanes of the exact type. Each l_bytes borrows vec.
 // At len 0, out may be NULL and off may equal the vector length.
+// L_ANY reads a general list: out takes len l_elem, and what they point to
+// lives as long as vec. Nothing is decoded and there is nothing to drop. A
+// list that isn't in memory as items, such as a nested column on disk, gives
+// L_COPY: use l_item. An older L gives L_TYPE for every list: so too there.
 
 // Copy len lanes from off to out, stored ones too. Any thread.
 L_EXPORT l_status l_read(const l_ctx *ctx, l_val vec, size_t off, l_type type,  // Any thread: copy or decode len lanes from off into out

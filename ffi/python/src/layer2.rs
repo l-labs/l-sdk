@@ -1,10 +1,14 @@
 //! Layer 2's native half: the bulk symbol paths that would cost one Python
 //! object per lane in Python. Everything else in l's conversions is Python
 //! over the mirror (l/_convert.py).
-use l::{Attr, Ctx as LCtx, Meta, ReadLane, Sym, Val as LVal, ValRef};           // symbols and plain lanes, read and built in bulk
+use l::sys::{L_ATOM, L_BOOL, L_BYTE, L_CHAR, L_F32, L_F64, L_I16, L_I32};       // the items that _list converts
+use l::sys::{L_I64, L_SYM, L_VECTOR};                                           // and the last of them
+use l::{Attr, Bool, Char, Ctx as LCtx, Meta, ReadLane, Status, Sym};            // symbols and plain lanes, read and built in bulk
+use l::{Val as LVal, ValRef};                                                   // values, owned and borrowed
 use pyo3::exceptions::{PyMemoryError, PyValueError};                            // no memory, and an Arrow array that contradicts itself
 use pyo3::prelude::*;                                                           // functions and classes seen by Python
 use pyo3::types::PyList;                                                        // lists of columns or names
+use pyo3::IntoPyObjectExt;                                                      // a number as a Python object
 use crate::mirror::{adopt, copied, fill_list, list_of, method, native, no_room, // the base layer's checks and its memory
   room, text, Ctx, Val};                                                        // text and copied: a str and a bytes object
 use crate::view_buffer;                                                         // Arrow's buffers are lent like any others
@@ -14,6 +18,52 @@ fn _syms(py: Python<'_>, val: PyRef<'_, Val>) -> PyResult<Py<PyAny>> {          
   let val = val.get(py)?;                                                       // raises for a dropped value or a stopped context
   convert_symbols(py, val, native(py, val.info())?)                             // the length is needed before the first lane
 }                                                                               // other types never get here: the package looks first
+/// A general list as a Python list, read in one go, and the places that are
+/// still None: those the package converts item by item. Strings, names and
+/// numbers are done here. None for a list whose items aren't in memory.
+#[pyfunction]                                                                   // for l.to_py
+fn _list(py: Python<'_>, ctx: PyRef<'_, Ctx>, val: PyRef<'_, Val>) ->           // the context as well, so that nothing stops it meanwhile
+  PyResult<Option<(Py<PyList>, Vec<usize>)>> {                                  // the list and what is left to do
+  let call = ctx.core.enter(py)?; let val = val.get(py)?;                       // a collection may run Python code; a stop in it is l.Busy
+  let items = match val.items() {                                               // l_read with L_ANY
+    Err(e) if e.status == Status::COPY || e.status == Status::TYPE =>           // a column on disk, or an L that can't do this
+      return Ok(None),                                                          // l_item can
+    items => native(py, items)?,                                                // any other error is one
+  };                                                                            // each item borrows val
+  if items.len() > 0 {                                                          // the rest needs the owner: refuse here, whatever the items are
+    native(py, call.item(val, 0))?;                                             // L's own test and error, as for each item that is left
+  }                                                                             // an empty list needs no item
+  let list = list_of(py, items.len())?; let mut left = Vec::new();              // usually nothing is left
+  for (at, item) in items.enumerate() {                                         // from the first item to the last
+    let object = match (item.kind(), item.lane()) {                             // as to_py decides
+      (L_VECTOR, L_CHAR) => item.span::<Char>().ok().and_then(|text|            // a string: its bytes, borrowed
+        std::str::from_utf8(chars(text)).ok()).map(|t| text(py, t))             // other bytes need surrogates: left to the package
+        .transpose()?,                                                          // no memory is an error
+      (L_ATOM, L_SYM) => Some(symbol_object(py, native(py, item                 // a name, by the rule of symbol vectors
+        .unbox::<Sym>().and_then(Sym::as_bytes))?)?),                           // str or bytes
+      (L_ATOM, L_BOOL) => Some(object(py, native(py, item.unbox::<Bool>())      // True or False
+        .map(bool::from)?)?),                                                   // not 0 or 1
+      (L_ATOM, L_BYTE) => Some(object(py, native(py, item.unbox::<u8>())?)?),   // an int
+      (L_ATOM, L_I16) => Some(object(py, native(py, item.unbox::<i16>())?)?),   // nulls stay numbers
+      (L_ATOM, L_I32) => Some(object(py, native(py, item.unbox::<i32>())?)?),   // as l_unbox gives them
+      (L_ATOM, L_I64) => Some(object(py, native(py, item.unbox::<i64>())?)?),   // of any size
+      (L_ATOM, L_F32) => Some(object(py, native(py, item.unbox::<f32>())?)?),   // widened without loss
+      (L_ATOM, L_F64) => Some(object(py, native(py, item.unbox::<f64>())?)?),   // a float
+      _ => None,                                                                // times, GUIDs, chars, arrays, and what nests
+    };                                                                          // one object, or none yet
+    if object.is_none() {                                                       // for the package
+      left.try_reserve(1).map_err(no_room)?; left.push(at);                     // MemoryError, not an abort
+    }                                                                           // its place holds None until then
+    fill_list(&list, at, object.unwrap_or_else(|| py.None().into_bound(py)));   // no place stays empty
+  }                                                                             // every item was seen once
+  Ok(Some((list.unbind(), left)))                                               // nothing in it points into L
+}                                                                               // val may go now
+fn object<'py, T: IntoPyObject<'py>>(py: Python<'py>, value: T) -> PyResult<    // a number or a bool as Python has it
+  Bound<'py, PyAny>> { value.into_bound_py_any(py) }                            // fails only without memory
+fn chars(text: &[Char]) -> &[u8] {                                              // the same bytes
+  // SAFETY: Char is a transparent u8.
+  unsafe { std::slice::from_raw_parts(text.as_ptr().cast(), text.len()) }       // borrowed as text is
+}                                                                               // UTF-8 or not
 /// A symbol vector as an Arrow large_string array (large_binary where a
 /// name is not UTF-8); the empty symbol is null.
 #[pyfunction]                                                                   // for l.to_arrow, and through it pandas and Polars
@@ -210,6 +260,7 @@ fn arrow_symbols<'py>(py: Python<'py>, arrow: &Bound<'py, PyModule>,            
 }                                                                               // no pointer into L is left in it
 pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {          // called while l._l is imported
   module.add_function(wrap_pyfunction!(_syms, module)?)?;                       // names begin with _: the package wraps them
+  module.add_function(wrap_pyfunction!(_list, module)?)?;                       // a general list in one read
   module.add_function(wrap_pyfunction!(_sym_arrow, module)?)?;                  // used when pyarrow is there
   module.add_function(wrap_pyfunction!(_strings, module)?)                      // the last one gives the result
 }                                                                               // all three are private to l
