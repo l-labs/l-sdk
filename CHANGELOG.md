@@ -2,13 +2,6 @@
 
 ## Unreleased
 
-- The items of a general list, such as a column of strings, can be read without a
-  handle for each: [`l_read`](docs/SDK.md#l_read) with `L_ANY` fills one `l_elem` for
-  each item, with an atom's value or a pointer into the list. Rust has `Val::items`,
-  and Python's `l.to_py` and `query` convert strings, symbols and numbers in lists
-  this way. [`08_items.c`](ffi/c/examples/08_items.c) shows it. ABI 5 stays, and no
-  call is new. This needs the L library of this release: an older one gives `L_TYPE`
-  for a list, as before.
 - One line [installs everything](README.md#quick-start) in one folder, `~/l`, and one
   [only L and Python](ffi/python/lpy/SETUP.md): `install.sh --yes`, also `--lpy`. If
   no Python there will do, a fixed version of uv brings one. `install.sh` also

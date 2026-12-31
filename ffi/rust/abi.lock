@@ -131,11 +131,9 @@ record l_opts = size: u32, abi: u32, mode: l_mode, workers: u32, flags: u32, hom
 record l_conn_opts = size: u32, abi: u32, endpoint: l_endpoint, address: l_bytes, user: l_bytes, pass: l_bytes, connect_ms: i32, io_ms: i32, wire: l_wire, port: u16, flags: u32, reserved: u32, watch: l_watch_fn, arg: *mut c_void, release: l_free_fn, fd: i32, reserved2: u32
 record l_meta = kind: l_kind, type: l_type, attr: l_attr, flags: u32, len: u64, reserved: u64
 record l_slice = type: l_type, len: usize, data: *const c_void
-union l_cell = data: *const c_void, i64: i64, f64: f64, i32: i32, f32: f32, i16: i16, u8: u8
-record l_elem = kind: l_kind, type: l_type, len: usize, as: l_cell
 record l_lease = span: l_slice, release: l_release_fn
 record l_column = name: l_bytes, col: l_val
 record l_spec = type: l_type, attr: l_attr, mode: l_build_mode, len: usize
 record l_build_out = writer: *mut l_writer, grain: usize
 record l_target = text: l_bytes, fn: l_val
-layout-sha256 57ce65ecdfb3f530061b25d6ee68a3ea433bc9f8450ac40679fa5f1d95cb6332
+layout-sha256 8573c3958b9455173e235c9ad965aaaafd6c053da23eb005eb27d762cd2d46c3

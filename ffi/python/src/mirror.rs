@@ -913,8 +913,6 @@ impl Ctx {                                                                      
     }                                                                           // all other types have a fixed width
     let (width, len) = match width {                                            // the number of bytes to make room for
       Some(width) => (width, len),                                              // the lanes that the caller asked for
-      None if r#type == l::sys::L_ANY => return fail(py, L_TYPE,                // C would read a list's items
-        "vector type mismatch"),                                                // which are no lanes: l.to_py or item
       None => (0, 0),                                                           // ask for nothing: only the error matters
     };                                                                          // one call for good and bad types
     let Some(need) = len.checked_mul(width) else {                              // a wrong len may be near 2^64

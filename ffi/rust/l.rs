@@ -607,45 +607,6 @@ pub mod sys {                                                                   
             /// The first lane; may be NULL when `len` is 0.
             pub data: *const c_void,                                            // NULL with len > 0 in a write: nulls
         }                                                                       // type and length travel together, so L can check both
-        /// One item of a general list, as [`l_read`] with [`L_ANY`] gives it.
-        /// `kind`, `type` and `len` are [`l_info`]'s, but a symbol atom's `len`
-        /// counts its bytes and a table on disk has `usize::MAX`: not counted.
-        ///
-        /// - Example: below.
-        /// - Since: ABI 5.
-        ///
-        /// ```no_run
-        /// # use l::sys::*; use std::{ffi::*, ptr::*};
-        /// # fn ok(status: l_status) { assert_eq!(status, L_OK) }
-        /// # fn text(s: &[u8]) -> l_bytes {
-        /// #     l_bytes { data: s.as_ptr(), len: s.len() } }
-        /// # fn main() -> l::Result<()> {
-        /// # let safe = l::Ctx::start(l::Start::Embed(Default::default()))?;
-        /// # let here = safe.open(l::Open::Host)?;
-        /// # let (ctx, host, err) = (safe.raw(), here.raw(), null_mut());
-        /// let mut v = 0;
-        /// let none = l_elem { kind: 0, r#type: L_ANY, len: 0,
-        ///     r#as: l_cell { data: null() } };
-        /// let mut two = [none; 2];
-        /// let out = two.as_mut_ptr().cast();
-        /// unsafe {
-        ///     ok(l_eval(host, text(b"(42;\"abc\")"), &mut v, err));
-        ///     ok(l_read(ctx, v, 0, L_ANY, 2, out, err)); // both items
-        ///     assert_eq!((two[0].kind, two[0].r#as.i64), (L_ATOM, 42));
-        ///     assert_eq!(*two[1].r#as.data.cast::<[u8; 3]>(), *b"abc");
-        /// }
-        /// # Ok(()) }
-        /// ```
-        pub struct l_elem {                                                     // l.h: typedef struct { ... } l_elem
-            /// Its shape: L_ATOM, L_VECTOR, L_LIST and so on.
-            pub kind: l_kind,                                                   // this and type say which member of as holds
-            /// Its lane type, or [`L_ANY`].
-            pub r#type: l_type,                                                 // L_ANY where none applies
-            /// Its length; a symbol atom's bytes.
-            pub len: usize,                                                     // usize::MAX: a table on disk, not counted
-            /// Its value or a pointer to it.
-            pub r#as: l_cell,                                                   // data NULL: l_item gives it
-        }                                                                       // copying it copies the pointer, not what it points to
         /// One [`l_table`] column: its name and its vector or list.
         ///
         /// - Example: [`l_table`].
@@ -741,31 +702,6 @@ pub mod sys {                                                                   
         /// Always 0, so that no byte of the record is padding.
         pub reserved: u64,                                                      // l_info writes 0
     }                                                                           // 16-byte aligned, as l.h demands
-    /// What an [`l_elem`] holds: a symbol atom's name or a vector's lanes at
-    /// `data`, borrowed from the list, or another atom's value in the member
-    /// of its type. `data` is NULL for what can't be lent: a GUID atom, `::`,
-    /// a symbol or stored vector, misaligned lanes, booleans other than 0 and
-    /// 1, and any list, dictionary, table or function.
-    ///
-    /// - Example: [`l_elem`].
-    /// - Since: ABI 5.
-    #[repr(C)] #[derive(Copy, Clone)]                                           // eight bytes, whichever member it is
-    pub union l_cell {                                                          // l.h: typedef union { ... } l_cell
-        /// A name or lanes, borrowed from the list, or NULL.
-        pub data: *const c_void,                                                // valid while the list lives
-        /// A long, timestamp or timespan.
-        pub i64: i64,                                                           // L_I64, L_TIMESTAMP, L_TIMESPAN
-        /// A float or datetime.
-        pub f64: f64,                                                           // L_F64, L_DATETIME
-        /// An int, month, date, minute, second or time.
-        pub i32: i32,                                                           // L_I32 and the 4-byte times
-        /// A real.
-        pub f32: f32,                                                           // L_F32
-        /// A short.
-        pub i16: i16,                                                           // L_I16
-        /// A boolean, byte or char.
-        pub u8: u8,                                                             // L_BOOL, L_BYTE, L_CHAR
-    }                                                                           // kind and type of the l_elem say which
     /// A lease's release: call it exactly once, from any thread.
     ///
     /// - Example: [`l_fill`].
@@ -1315,13 +1251,11 @@ pub mod sys {                                                                   
             err: *mut l_err) -> l_status;                                       // failure leaves vec and outputs as they were
         /// Copy or decode `len` lanes from `off` into `out` (NULL when `len`
         /// is 0). A failure may change `out`; symbol records written are
-        /// whole `l_bytes` that borrow the value. [`L_ANY`] reads a general
-        /// list instead: `len` [`l_elem`], borrowing the list.
+        /// whole `l_bytes` that borrow the value.
         ///
         /// - Owner: the lanes at `out` are copies.
         /// - Errors: L_TYPE for another type or a non-vector, L_RANGE past the
-        ///   end, L_ARG. For a list L_COPY if its items aren't in memory (a
-        ///   nested column on disk), and L_TYPE from an older L: use l_item.
+        ///   end, L_ARG.
         /// - Thread: any.
         /// - Since: ABI 5.
         ///
@@ -2503,190 +2437,6 @@ impl sealed::Lane for Sym<'_> {}                                                
 impl Lane for Sym<'_> { const TYPE: l_type = L_SYM; }                           // l_bytes records
 impl InputLane for Sym<'_> {}                                                   // an input, but not Pod
 impl<'owner: 'a, 'a> ReadLane<'owner> for Sym<'a> {}                            // a read Sym cannot outlive its value
-/// One item of a general list, from [`Val::items`] or read as a lane of the
-/// list. It borrows the list, so it cannot outlive it, and needs no drop.
-///
-/// - Since: ABI 5.
-///
-/// ```no_run
-/// # use l::*; fn main() -> l::Result<()> {
-/// # let ctx = Ctx::start(Start::Embed(Embed::default()))?;
-/// # let mut host = ctx.open(Open::Host)?;
-/// let list = host.eval("(1.5;`IBM;\"text\";1 2 3)")?;
-/// let mut two = [Item::default(); 2];
-/// list.read(2, &mut two)?; // items 2 and 3
-/// assert_eq!(two[0].span::<Char>()?, b"text".map(Char));
-/// assert_eq!(two[1].span::<i64>()?, [1, 2, 3]);
-/// # Ok(()) }
-/// ```
-#[derive(Copy, Clone)]                                                          // a borrowed view
-#[repr(transparent)]                                                            // exactly an l_elem
-pub struct Item<'a>(l_elem, PhantomData<&'a [u8]>);                             // private: only a read makes one
-impl Default for Item<'_> {                                                     // for the buffer that a read fills
-    fn default() -> Self { Self(l_elem { kind: 0, r#type: L_ANY, len: 0,        // of no kind
-        r#as: l_cell { data: ptr::null() } }, PhantomData) }                    // and without lanes
-}                                                                               // every call on it gives TYPE
-impl<'a> Item<'a> {                                                             // reading an item
-    /// Its kind, such as [`sys::L_VECTOR`].
-    ///
-    /// - Owner: a number.
-    /// - Errors: none.
-    /// - Thread: any, but an `Item` stays on its thread.
-    /// - Since: ABI 5.
-    ///
-    /// ```no_run
-    /// # use l::*; fn main() -> l::Result<()> {
-    /// # let ctx = Ctx::start(Start::Embed(Embed::default()))?;
-    /// # let mut host = ctx.open(Open::Host)?;
-    /// let list = host.eval("(42;1 2 3)")?;
-    /// let kinds: Vec<_> = list.items()?.map(Item::kind).collect();
-    /// assert_eq!(kinds, [sys::L_ATOM, sys::L_VECTOR]);
-    /// # Ok(()) }
-    /// ```
-    pub fn kind(self) -> l_kind { self.0.kind }                                 // as info has it
-    /// Its lane type, such as [`sys::L_I64`]; [`sys::L_ANY`] for a list, a
-    /// table and the like.
-    ///
-    /// - Owner: a number.
-    /// - Errors: none.
-    /// - Thread: any, but an `Item` stays on its thread.
-    /// - Since: ABI 5.
-    ///
-    /// ```no_run
-    /// # use l::*; fn main() -> l::Result<()> {
-    /// # let ctx = Ctx::start(Start::Embed(Embed::default()))?;
-    /// # let mut host = ctx.open(Open::Host)?;
-    /// let list = host.eval("(42;\"text\";::)")?;
-    /// let lanes: Vec<_> = list.items()?.map(Item::lane).collect();
-    /// assert_eq!(lanes, [sys::L_I64, sys::L_CHAR, sys::L_ANY]);
-    /// # Ok(()) }
-    /// ```
-    pub fn lane(self) -> l_type { self.0.r#type }                               // what unbox and span need
-    /// Its number of items, keys or rows, as [`Val::info`] has it, but a
-    /// symbol atom's bytes. None for a table on disk: it isn't counted.
-    ///
-    /// - Owner: a number.
-    /// - Errors: none.
-    /// - Thread: any, but an `Item` stays on its thread.
-    /// - Since: ABI 5.
-    ///
-    /// ```no_run
-    /// # use l::*; fn main() -> l::Result<()> {
-    /// # let ctx = Ctx::start(Start::Embed(Embed::default()))?;
-    /// # let mut host = ctx.open(Open::Host)?;
-    /// let list = host.eval("(42;\"text\";`IBM;([]a:1 2))")?;
-    /// let counts: Vec<_> = list.items()?.map(Item::count).collect();
-    /// assert_eq!(counts, [Some(1), Some(4), Some(3), Some(2)]);
-    /// # Ok(()) }
-    /// ```
-    pub fn count(self) -> Option<usize> {                                       // not len: that promises is_empty
-        Some(self.0.len).filter(|len| *len != usize::MAX)                       // l.h's SIZE_MAX
-    }                                                                           // Ctx::item and info count such a table
-    /// Copy an atom of exactly type `T` out. A `Sym` borrows the list.
-    ///
-    /// - Owner: the lane is a copy; a [`Sym`] borrows the list.
-    /// - Errors: TYPE for another type and a non-atom, COPY for a [`Guid`]:
-    ///   use [`Ctx::item`].
-    /// - Thread: any, but an `Item` stays on its thread.
-    /// - Since: ABI 5.
-    ///
-    /// ```no_run
-    /// # use l::*; fn main() -> l::Result<()> {
-    /// # let ctx = Ctx::start(Start::Embed(Embed::default()))?;
-    /// # let mut host = ctx.open(Open::Host)?;
-    /// let list = host.eval("(1.5;`IBM)")?;
-    /// let mut both = [Item::default(); 2];
-    /// list.read(0, &mut both)?;
-    /// assert_eq!(both[0].unbox::<f64>()?, 1.5);
-    /// assert_eq!(both[1].unbox::<Sym>()?.as_bytes()?, b"IBM");
-    /// # Ok(()) }
-    /// ```
-    pub fn unbox<T: InputLane + ReadLane<'a>>(self) -> Result<T> {              // T's tag must match
-        self.of(L_ATOM, T::TYPE, "atom type mismatch")?;                        // never converted
-        if T::TYPE == L_GUID {                                                  // L keeps it in two parts
-            return Err(Error::new(L_COPY, "a GUID atom needs Ctx::item"));      // so there is no lane to copy
-        }                                                                       // every other type is here
-        let name = l_bytes { data: unsafe { self.0.r#as.data }.cast(), len:     // SAFETY: eight plain bytes; only used for a symbol
-            self.0.len };                                                       // whose lane is this record
-        let lane: *const T = if T::TYPE == L_SYM { (&raw const name).cast() }   // Sym is an l_bytes
-            else { (&raw const self.0.r#as).cast() };                           // the others start at the first byte
-        Ok(unsafe { lane.read() })                                              // SAFETY: a T of T::TYPE; at most 8 aligned bytes, or the record
-    }                                                                           // a Sym lives as long as the list
-    /// Borrow a vector's lanes for as long as the list lives.
-    ///
-    /// - Owner: the lanes stay the list's and are read-only.
-    /// - Errors: TYPE for a non-vector or another lane type; COPY for what
-    ///   [`Val::span`] can't lend either: use [`Ctx::item`] and read.
-    /// - Thread: any, but an `Item` stays on its thread.
-    /// - Since: ABI 5.
-    ///
-    /// ```no_run
-    /// # use l::*; fn main() -> l::Result<()> {
-    /// # let ctx = Ctx::start(Start::Embed(Embed::default()))?;
-    /// # let mut host = ctx.open(Open::Host)?;
-    /// let list = host.eval("(\"abc\";\"de\")")?;
-    /// let mut bytes = 0;
-    /// for item in list.items()? { bytes += item.span::<Char>()?.len(); }
-    /// assert_eq!(bytes, 5);
-    /// # Ok(()) }
-    /// ```
-    pub fn span<T: ReadLane<'a>>(self) -> Result<&'a [T]> {                     // no copy
-        self.of(L_VECTOR, T::TYPE, "vector type mismatch")?;                    // never converted
-        let data = unsafe { self.0.r#as.data };                                 // SAFETY: a vector's member
-        if data.is_null() {                                                     // symbols, stored or misaligned lanes
-            return Err(Error::new(L_COPY, "the item needs Ctx::item and read"));// as Val::span refuses them
-        }                                                                       // lent
-        unsafe { borrowed_slice(data.cast(), self.0.len) }                      // SAFETY: immutable T lanes, alive with the list for 'a
-    }                                                                           // an empty vector has a place too
-    fn of(self, kind: l_kind, lane: l_type, text: &str) -> Result<()> {         // the check of both
-        if (self.0.kind, self.0.r#type) == (kind, lane) { Ok(()) }              // exactly
-        else { Err(Error::new(L_TYPE, text)) }                                  // the text of C
-    }                                                                           // L_ANY is no T of either
-}                                                                               // what nests goes through Ctx::item
-impl sealed::Lane for Item<'_> {}                                               // it can be read
-impl Lane for Item<'_> { const TYPE: l_type = L_ANY; }                          // l_elem records
-impl<'owner: 'a, 'a> ReadLane<'owner> for Item<'a> {}                           // an Item cannot outlive its list
-/// The items of a general list, in order: [`Val::items`].
-///
-/// - Since: ABI 5.
-///
-/// ```no_run
-/// # use l::*; fn main() -> l::Result<()> {
-/// # let ctx = Ctx::start(Start::Embed(Embed::default()))?;
-/// # let mut host = ctx.open(Open::Host)?;
-/// let list = host.eval("(\"abc\";\"de\")")?;
-/// let mut items: Items = list.items()?;
-/// assert_eq!(items.len(), 2); // known before the first
-/// assert_eq!(items.next().unwrap().span::<Char>()?.len(), 3);
-/// assert_eq!(items.len(), 1); // what is left
-/// # Ok(()) }
-/// ```
-pub struct Items<'a> {                                                          // reads a window at a time
-    list: ValRef<'a>, at: usize, len: usize,                                    // the next item, and all of them
-    window: [Item<'a>; 64],                                                     // 1.5 KB: what one call of l_read gives
-}                                                                               // no handle: nothing to drop
-impl<'a> Iterator for Items<'a> {                                               // for item in list.items()?
-    type Item = Item<'a>;                                                       // borrows the list, not the iterator
-    fn next(&mut self) -> Option<Item<'a>> {                                    // one item
-        if self.at == self.len { return None; }                                 // the end
-        let at = self.at % self.window.len();                                   // its place
-        if at == 0 && self.at > 0 {                                             // the first window came with items()
-            self.fill().expect("the list lives");                               // and it could be read, so all of it can
-        }                                                                       // the window holds this one
-        self.at += 1;                                                           // on
-        Some(self.window[at])                                                   // a copy of the record
-    }                                                                           // the window goes on being used
-    fn size_hint(&self) -> (usize, Option<usize>) {                             // so that collect makes room once
-        (self.len - self.at, Some(self.len - self.at))                          // exact
-    }                                                                           // by count
-}                                                                               // the order of the list
-impl ExactSizeIterator for Items<'_> {}                                         // len() is known
-impl Items<'_> {                                                                // its one step
-    fn fill(&mut self) -> Result<()> {                                          // the window that begins at self.at
-        let n = self.window.len().min(self.len - self.at);                      // the last one is shorter
-        self.list.read(self.at, &mut self.window[..n])                          // l_read with L_ANY
-    }                                                                           // no lane is copied
-}                                                                               // sixty-four at a time
 fn slice<T: InputLane>(data: &[T]) -> l_slice {                                 // a Rust slice as l_slice, borrowed
     l_slice { r#type: T::TYPE, len: data.len(), data: data.as_ptr().cast() }    // tag, count, lanes
 }                                                                               // l_slice carries no lifetime: use it within the caller's borrow
@@ -3465,26 +3215,6 @@ impl<'ctx> Val<'ctx> {                                                          
     /// ```
     pub fn read<'a, T: ReadLane<'a>>(&'a self, off: usize, dst: &mut [T]) ->    // Syms borrow self
         Result<()> { self.as_ref().read(off, dst) }                             // Keep the borrow tied to self for symbol outputs
-    /// The items of a general list; see [`ValRef::items`].
-    ///
-    /// - Owner: each [`Item`] borrows the list; there is nothing to drop.
-    /// - Errors: TYPE for another kind, COPY for a list on disk.
-    /// - Thread: owner; [`ValRef::items`] runs on any.
-    /// - Since: ABI 5.
-    ///
-    /// ```no_run
-    /// # use l::*; fn main() -> l::Result<()> {
-    /// # let ctx = Ctx::start(Start::Embed(Embed::default()))?;
-    /// # let mut host = ctx.open(Open::Host)?;
-    /// let list = host.eval("(42;\"abc\";1 2!3 4)")?;
-    /// let kinds: Vec<_> = list.items()?.map(|i| i.kind()).collect();
-    /// assert_eq!(kinds, [sys::L_ATOM, sys::L_VECTOR, sys::L_DICT]);
-    /// let first = list.items()?.next().unwrap();
-    /// assert_eq!((first.lane(), first.count()), (sys::L_I64, Some(1)));
-    /// assert_eq!(first.unbox::<i64>()?, 42);
-    /// # Ok(()) }
-    /// ```
-    pub fn items(&self) -> Result<Items<'_>> { self.as_ref().items() }          // the borrow is self's
     fn into_raw(self) -> l_val {                                                // give the handle away (plugin results)
         let raw = self.raw;                                                     // read before forget takes self
         mem::forget(self);                                                      // the plugin loader takes this handle: no l_drop
@@ -3593,7 +3323,7 @@ impl<'a> ValRef<'a> {                                                           
     /// });
     /// # Ok(()) }
     /// ```
-    pub fn span<T: ReadLane<'a>>(self) -> Result<&'a [T]> {                     // the lanes where the list has them
+    pub fn span<T: ReadLane<'a>>(self) -> Result<&'a [T]> {                     // no copy
         let span = unsafe {                                                     // SAFETY: a live output, borrowing mode
             output(|out, err| l_span(self.ctx.as_ptr(), self.raw, T::TYPE, out, // borrow, don't lease
                 ptr::null_mut(), err))                                          // no lease
@@ -3625,34 +3355,6 @@ impl<'a> ValRef<'a> {                                                           
         status(|err| unsafe { l_read(self.ctx.as_ptr(), self.raw, off,          // SAFETY: dst is the writable range asked for
             T::TYPE, dst.len(), dst.as_mut_ptr().cast(), err) })                // dst.len() lanes of T
     }                                                                           // decodes a stored vector as it copies
-    /// The items of a general list (`l_read` with [`sys::L_ANY`]), read 64 at
-    /// a time. An item that can't be lent says COPY itself: use
-    /// [`Ctx::item`].
-    ///
-    /// - Owner: each [`Item`] borrows the list; there is nothing to drop.
-    /// - Errors: TYPE for another kind, and from an older L; COPY for a list
-    ///   whose items aren't in memory, such as a nested column on disk.
-    /// - Thread: any.
-    /// - Since: ABI 5.
-    ///
-    /// ```no_run
-    /// # use l::*; fn main() -> l::Result<()> {
-    /// # let ctx = Ctx::start(Start::Embed(Embed::default()))?;
-    /// # let mut host = ctx.open(Open::Host)?;
-    /// let list = host.eval("(\"abc\";\"de\")")?;
-    /// let view = list.as_ref();
-    /// std::thread::scope(|scope| { // list lives until the thread has ended
-    ///     scope.spawn(move || assert_eq!(view.items().unwrap().len(), 2));
-    /// });
-    /// # Ok(()) }
-    /// ```
-    pub fn items(self) -> Result<Items<'a>> {                                   // checked here, so that the loop needs no check
-        let len = self.info()?.len as usize;                                    // of anything; read refuses all but a list
-        let mut items = Items { list: self, at: 0, len, window: [Item::         // from the first
-            default(); 64] };                                                   // filled below
-        items.fill()?;                                                          // also for an empty list: TYPE and COPY come now
-        Ok(items)                                                               // next reads the other windows
-    }                                                                           // random access: read into a slice of Item
 }                                                                               // calls that need the owner thread are on Ctx instead
 /// A writer's mode for [`Ctx::build`].
 ///

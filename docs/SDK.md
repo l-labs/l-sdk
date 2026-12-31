@@ -642,7 +642,7 @@ Rust `ValRef` and `w` a writer.
 | `l_array` | `ctx.array(&data, attr)` | `ctx.array(type, data, attr=l.NONE)` | Copies your typed array into a new vector, once, with an optional attribute. | It takes your array as it is. |
 | `l_fill` | `ctx.fill::<T, _>(len, attr, f)` | `ctx.fill(type, len, attr, fn)` | Allocates zeroed lanes and lends them to your callback to write in place, then publishes the vector (`L_PARTED` rebuilds it). | Your callback fills the lanes. |
 | `l_span` | `v.span::<T>()`, or `v.into_span::<T>()` for a lease | `ctx.span(v, type)`, or `owned=True` for a lease | Lends a vector's lanes in place for as long as the value lives, or, as a lease, takes over its storage. `L_COPY` when the lanes cannot be lent. | A span is a contiguous run of lanes someone else owns. A lease is a span you own until you release it. |
-| `l_read` | `v.read(off, &mut dst)` | `ctx.read(v, off, type, len, out=None)` | Copies or decodes `len` lanes from `off` into your buffer. Works for every vector, stored ones and symbols included. With `L_ANY` it reads the items of a general list, without a handle for each; in Rust also `v.items()`. | It reads into your buffer, as a file read does. |
+| `l_read` | `v.read(off, &mut dst)` | `ctx.read(v, off, type, len, out=None)` | Copies or decodes `len` lanes from `off` into your buffer. Works for every vector, stored ones and symbols included. | It reads into your buffer, as a file read does. |
 | `l_info` | `v.info()` | `ctx.info(v)` | Returns an `l_meta`: kind, type, attribute, flags and length (rows, for a table). Any thread. | Information about a value, without touching its data. |
 | `l_item` | `ctx.item(r, i)` | `ctx.item(v, i)` | Returns element `i` of a vector or list as a new owned value. | An item is one element of a sequence. |
 
@@ -709,7 +709,6 @@ The rest of `l.h` adds no export:
 | `l_type` | A lane type. Numeric names carry their width (`L_I16` through `L_F64`); the others say what they hold (`L_BOOL`, `L_SYM`, `L_GUID`, the temporal types, `L_ENUM`, and `L_ANY` for the generic null). | You never guess a size. |
 | `l_attr` | `L_NONE`, `L_SORTED`, `L_UNIQUE`, `L_PARTED`, `L_GROUPED`. | A claim about order, uniqueness or grouping that L can rely on. |
 | `l_kind`, `l_meta` | A value's shape (`L_ATOM` through `L_OTHER`), and what `l_info` returns. | Named for what they hold. |
-| `l_elem`, `l_cell` | One item of a general list, and its value or pointer: what `l_read` fills for `L_ANY`. | An element of a list, and the cell that holds it. |
 | `l_bytes`, `l_slice` | Counted bytes, and a typed run of lanes: type, length, pointer. | L never relies on a terminating NUL. |
 | `l_lease`, `l_spec`, `l_column`, `l_target` | An owned span and its release; what `l_build` makes; a name and a column for `l_table`; what `l_call` applies. | Named for what they hold. |
 | `l_endpoint`, `l_wire` | Where a connection goes; the frame format (`L_AUTO`, `L_CLASSIC`, `L_V4`). | Named for what they hold. |
@@ -1415,8 +1414,6 @@ pointer.
   the end returns `L_RANGE`. The C destination may be null for count zero.
 - A stored representation without a window decoder can require internal
   materialization even for a small read.
-- `read` with `L_ANY` gives the items of a general list. Each record borrows
-  the list, so one handle keeps them all: see [`l_read`](#l_read).
 - Symbol reads produce `l_bytes` records borrowing immutable names.
 - Enum vector reads expose signed 32-bit codes.
 - A contiguous IPC result can be borrowed after decoding. An eligible
@@ -3905,8 +3902,7 @@ l_status l_read(const l_ctx *ctx, l_val vec, size_t off, l_type type, size_t len
 ```
 
 Copies lanes of a vector into your memory, and decodes them if the vector
-is stored (compressed). It works for every vector. With `L_ANY` it reads a
-general list instead: see [below](#the-items-of-a-list).
+is stored (compressed). It works for every vector.
 
 - **Arguments**: `vec` is lent. `off` and `len` count lanes. `type` must be
   exactly the vector's type. `out` has room for `len` lanes, and may be
@@ -3916,10 +3912,8 @@ general list instead: see [below](#the-items-of-a-list).
   it.
 - **Errors**: `L_TYPE` for another type or a value that isn't a vector.
   `L_RANGE` for lanes past the end. After an error, `out` may have changed.
-  For a list, `L_COPY` if its items aren't in memory; `out` is then as it was.
 - **Thread**: any.
-- **Rust** `Val::read` and `Val::items`, **Python** `Ctx.read`, which
-  refuses `L_ANY`: `l.to_py` reads lists this way. Since ABI 5.
+- **Rust** `Val::read`, **Python** `Ctx.read`. Since ABI 5.
 
 ```c example
 static void example(void) {                                              // the last two symbols
@@ -3934,52 +3928,6 @@ static void example(void) {                                              // the 
 ```text
 MSFT
 AAPL
-```
-
-###### The items of a list
-
-With the type `L_ANY`, `vec` is a general list
-(`L_LIST`), `off` and `len` count its items, and `out` has room for `len`
-records of type `l_elem`. The call makes no handles, so there is nothing to
-drop but the list. `kind` and `type` are those that `l_info` gives for the
-item, and they say what `as` holds:
-
-| Item | `len` | `as` |
-| --- | --- | --- |
-| Atom, but not a symbol or GUID | 1 | Its value, in the member of its type: `i64` for a long, timestamp or timespan, `f64` for a float or datetime, `i32` for an int, month, date, minute, second or time, `f32`, `i16`, and `u8` for a boolean, byte or char |
-| Symbol atom | Bytes of its name | `data`: the name, never NULL and not ended by a NUL |
-| Vector that `l_span` lends, such as a string | Lanes | `data`: the lanes |
-| GUID atom, `::`, symbol vector, stored (compressed) vector, or one that `l_span` can't lend for another reason | As `l_info` | `data` is NULL: use `l_item` |
-| List, dictionary, table, function | As `l_info`, but `SIZE_MAX` for a table on disk, whose rows aren't counted | `data` is NULL: use `l_item` |
-
-- Look at `kind` and `type` first. `as.data` is a pointer only for a vector or
-  a symbol atom.
-- A boolean vector is looked through at each read, to be sure that it holds
-  only 0 and 1.
-- Each pointer borrows the list. It is valid until you drop or give away the
-  list, or its context ends. Copying a record copies the pointer only.
-- If the list's items aren't in memory, as in a nested column that is mapped
-  from disk, the call gives `L_COPY`: use `l_item` for each.
-- An L from before this feature gives `L_TYPE` for every list: use `l_item`
-  there too.
-
-```c example
-static void example(void) {                                              // the items of a list, with one handle
-    l_val v; l_elem it[4];                                               // the list, a record for each item
-    TRY(l_eval(host, L_STR("(42;`IBM;\"text\";1 2!3 4)"), &v, &err));    // four items
-    TRY(l_read(ctx, v, 0, L_ANY, 4, it, &err));                          // all of them, from item 0
-    printf("%lld\n", (long long)it[0].as.i64);                           // a long atom: by value
-    for (int i = 1; i < 3; i++)                                          // a symbol and a string
-        printf("%.*s\n", (int)it[i].len, (const char *)it[i].as.data);   // text of len bytes
-    printf("%d\n", it[3].kind == L_DICT && !it[3].as.data);              // not lent: l_item gives it
-    TRY(l_drop(ctx, v));                                                 // ends every pointer above
-}
-```
-```text
-42
-IBM
-text
-1
 ```
 
 ##### `l_item`
@@ -4640,8 +4588,6 @@ Since ABI 5: all types and fields of this table.
 | `l_kind` | `uint32_t`: a value's shape, `L_ATOM` through `L_OTHER`. | — | `Meta.kind` (`u32`) | `l.Kind` |
 | `l_attr` | `uint32_t`: a vector attribute, `L_NONE` through `L_GROUPED`. | — | `Attr` | `l.Attr` |
 | `l_meta` | What `l_info` returns: 32 bytes, 16-byte aligned, no padding. | `kind`, `type`, `attr`, `flags`, `len` (rows for a table), `reserved` (0) | `Meta` | `l.Meta` (`kind`, `type`, `attr`, `flags`, `len`) |
-| `l_elem` | One item of a general list, from `l_read` with `L_ANY`: 24 bytes. | `kind`, `type`, `len`, `as` | `l::Item`; `sys::l_elem` | — (`l.to_py` uses it) |
-| `l_cell` | The union in `l_elem.as`: an atom's value, or a pointer that borrows the list. | `data`, `i64`, `f64`, `i32`, `f32`, `i16`, `u8` | `sys::l_cell` | — |
 | `l_meta_is_32` | Compile-time check, used only where `static_assert` is missing: the build fails unless `l_meta` is 32 bytes (and 16-aligned on GCC and clang). | — | — | — |
 | `l_slice` | A typed run of lanes. | `type`, `len`, `data` | `&[T]` for a lane type `T` | a buffer or a sequence, plus a type |
 | `l_fill_fn` | `l_status (*)(void *data, size_t len, void *user, l_err *err)`: `l_fill`'s callback. | — | `FnOnce(&mut [T]) -> Result<()>` | `fn(view)`, a writable memoryview |
@@ -4679,24 +4625,6 @@ static void example(void) {                                                    /
 ```text
 40 5 0 0 0 0
 120 5 0 0 1
-```
-
-An item of a list, whose value is in the union `l_cell`:
-
-```c example
-static void example(void) {                                                    // one record for each item
-    l_val v; l_elem it[2]; l_cell x;                                           // the list, its items, a value
-    TRY(l_eval(host, L_STR("(7h;\"abc\")"), &v, &err));                        // a short and a string
-    TRY(l_read(ctx, v, 0, L_ANY, 2, it, &err));                                // both
-    x = it[0].as;                                                              // eight bytes, copied
-    printf("%d %d %d\n", it[0].kind == L_ATOM, it[0].type == L_I16, x.i16);    // 1 1 7
-    printf("%zu %.3s\n", it[1].len, (const char *)it[1].as.data);              // 3 abc
-    TRY(l_drop(ctx, v));                                                       // it[1].as.data ends here
-}
-```
-```text
-1 1 7
-3 abc
 ```
 
 A watch, with its callback and its release function:
@@ -4992,7 +4920,7 @@ Since ABI 5.
 | `L_RANGE` | `3` | Outside the valid range. | An `l_item` index or `l_read` window past the end, an enum code past its domain, a fixed write that is not whole grains, keys and values of different lengths, fd 1010 or more, too many call arguments, a socket path too long. | `Status::RANGE` | `l.RANGE`; `l.RangeError` (also `IndexError`) |
 | `L_MISSING` | `4` | A looked-up name is not there. | `l_field` with no such column. | `Status::MISSING` | `l.MISSING`; `l.Missing` (also `KeyError`) |
 | `L_UNSUPPORTED` | `5` | Not available on this provider, endpoint or platform. | `L_HOST` or `l_enums` from a client, a reply over IPC that is or holds a function, `L_SHM` outside Linux, `L_FN` over IPC, `l_send` on `L_HOST`, `l_start`, `l_stop`, `l_send`, `l_recv` or `l_sock` inside a plugin, `l_recv` on a watch while another call of its context runs, `abi` 0 or another ABI. | `Status::UNSUPPORTED` | `l.UNSUPPORTED`; `l.Unsupported` (also `NotImplementedError`) |
-| `L_COPY` | `6` | The lanes cannot be lent or transferred; the value is still live. | `l_span` on a stored (compressed) or symbol vector, or a transfer of a vector that is not eligible and exclusive: use `l_read`. `l_read` with `L_ANY` on a list whose items are not in memory: use `l_item`. | `Status::COPY` | `l.COPY`; `l.CopyRequired` |
+| `L_COPY` | `6` | The lanes cannot be lent or transferred; the value is still live. | `l_span` on a stored (compressed) or symbol vector, or a transfer of a vector that is not eligible and exclusive. Use `l_read`. | `Status::COPY` | `l.COPY`; `l.CopyRequired` |
 | `L_AGAIN` | `7` | Nothing is ready yet; the connection is kept. | `l_recv` with `L_NO_WAIT`, or a signal during `l_recv`. From a watch callback: keep the watch. | `Status::AGAIN` | `l.AGAIN`; `l.Again` (also `BlockingIOError`) |
 | `L_TIMEOUT` | `8` | A deadline passed. | `l_recv`'s own `ms` (connection kept); a reply or send deadline (connection closed). | `Status::TIMEOUT` | `l.TIMEOUT`; `l.Timeout` (also `TimeoutError`) |
 | `L_CLOSED` | `9` | The connection or context is closed. | The peer left, an earlier failure closed it, a signal under `L_INTERRUPT`, a watch that has ended, an embedded `l_start` after `l_stop`, a context or connection from before a [fork](#fork). From a watch callback: end the watch quietly. | `Status::CLOSED` | `l.CLOSED`; `l.Closed` (also `ConnectionError`) |
@@ -5030,7 +4958,7 @@ Each lane's C layout is shown. Timestamp, month, date and datetime count from
 
 | Name | Value or form | Meaning | Rust | Python |
 | --- | --- | --- | --- | --- |
-| `L_ANY` | `0` | No lane type: the generic null `::` is an `L_ATOM` of type `L_ANY`. In `l_read` it asks for the items of a general list. | `l::sys::L_ANY` | `l.ANY` (`l.Type`) |
+| `L_ANY` | `0` | No lane type: the generic null `::` is an `L_ATOM` of type `L_ANY`. | `l::sys::L_ANY` | `l.ANY` (`l.Type`) |
 | `L_BOOL` | `1` | Boolean, `uint8_t` 0 or 1. | `Bool` | `l.BOOL` |
 | `L_GUID` | `2` | GUID, 16 bytes. | `Guid([u8; 16])` | `l.GUID` |
 | `L_BYTE` | `4` | Byte, `uint8_t`. | `u8` | `l.BYTE` |

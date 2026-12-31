@@ -110,9 +110,6 @@ what it owns or lends, and which status it can return. The rules behind them:
 - Nothing converts: `unbox`, `span` and `read` need the exact type.
 - A `recv` timeout keeps the connection; a reply, or a stalled send, past
   `io_ms` closes it.
-- A general list, such as a column of strings, needs no handle for each item:
-  `l_read` with `L_ANY` in C ([`08_items.c`](c/examples/08_items.c)),
-  `Val::items` in Rust. `l.to_py` does it in Python.
 - `span` borrows; `L_COPY` means the storage cannot be lent (it is stored
   compressed, or unaligned), so use `read`. 04 prints which path each
   vector took, and tries to move one vector into a lease that outlives the

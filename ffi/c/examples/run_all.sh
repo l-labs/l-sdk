@@ -104,10 +104,7 @@ for ex in client/*.c; do                                                        
 done                                                                            # one more client follows
 echo "== 07_local (this machine)"                                               # a Unix socket and shared memory, on the same server
 ./07_local "$PORT"                                                              # an endpoint that this system lacks is named, not failed
-report 07_local $?                                                              # one of its three ways is enough on a Mac
-echo "== 08_items (a list)"                                                     # a list's items without a handle for each
-./08_items "$PORT"                                                              # the same server
-report 08_items $?                                                              # the server has no more clients
+report 07_local $?                                                              # the server has no more clients
 kill "$SERVER" 2>/dev/null                                                      # BY PID — never pkill
 wait "$SERVER" 2>/dev/null                                                      # no zombie, and the port is free again
 SERVER=                                                                         # reaped: nothing left for the trap

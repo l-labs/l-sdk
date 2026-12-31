@@ -273,8 +273,7 @@ For work on L's threads use `ctx.pfor`, for a vector filled in parts `ctx.build`
 ## Types
 
 `v.info()?` has the fields `kind`, `r#type` and `len`. Constants are in `l::sys`. An atom
-(`kind == L_ATOM`; its `len` is 1) is read by `unbox`, a vector (`L_VECTOR`) by `span` or `read`,
-a general list (`L_LIST`) by `v.items()?`: each `Item` borrows the list and has `unbox` and `span`.
+(`kind == L_ATOM`; its `len` is 1) is read by `unbox`, a vector (`L_VECTOR`) by `span` or `read`.
 
 | L | `r#type` | Rust |
 |---|---|---|
@@ -291,7 +290,7 @@ a general list (`L_LIST`) by `v.items()?`: each `Item` borrows the list and has 
 |---|---|
 | `L_IO: IPC socket or framing failure` at the start | No server on that port, or no such host: start L with `-p`. `l.log` tells whether the port was taken |
 | `L_TYPE` from `unbox`, `span`, `read` | `v.info()?` has the kind and type (`l::sys::L_F64`); cast in L (`"f"$x`) |
-| `L_COPY` | Not lendable: `read`; from `items` or an `Item`: `ctx.item(v.as_ref(), i)` |
+| `L_COPY` | Not lendable: `read` |
 | `L_REMOTE: NAME` | L doesn't know that name, or you assign to one of L's own, such as `ema` |
 | `'ffi:abi-version` from `2:` in L | The plugin was built for an earlier ABI: build it with the SDK of your L |
 | `'upgrade` from `2:` in L | The plugin was built for a later ABI: take a newer L |

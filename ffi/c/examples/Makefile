@@ -55,7 +55,7 @@ ifeq ($(UNAME_S),Darwin)                                                        
 endif                                                                           # Use the default linker policy elsewhere
 
 # One program per topic, each run against a server
-CLIENTS := 07_local 08_items $(basename $(wildcard client/*.c))
+CLIENTS := 07_local $(basename $(wildcard client/*.c))
 # The programs that run L inside
 EMBED := 02_embed 05_build
 # List outputs shared by the build and cleanup rules
